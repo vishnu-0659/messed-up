@@ -251,13 +251,18 @@
     $("rail-trust-kabir").textContent = `${state.npcs.kabir.trust}%`;
     $("rail-bar-kabir").style.width = `${state.npcs.kabir.trust}%`;
 
-    // 3-strike caught indicator
+    // 3-strike caught indicator (left rail + compact mobile HUD!)
     const sRow = $("rail-strikes");
     const sDots = $("rail-strike-dots");
+    const hStrike = $("hud-strikes");
     if (sRow && sDots) {
       sRow.classList.toggle("danger", state.caught >= 2);
       $("rail-strike-num").textContent = `${Math.min(3, state.caught)}/3`;
       sDots.querySelectorAll("i").forEach((dot, i) => dot.classList.toggle("hit", i < state.caught));
+    }
+    if (hStrike) {
+      hStrike.classList.toggle("danger", state.caught >= 2);
+      $("hud-strike-num").textContent = `${Math.min(3, state.caught)}/3`;
     }
 
     // Pockets list (never shows confusing 4/3 — shows 3+ READY or X/3 MIN!)

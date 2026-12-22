@@ -51,6 +51,9 @@
         <div class="score-pill" title="Score">
           <span>PT</span><strong id="val-score">0</strong>
         </div>
+        <div class="hud-strikes" id="hud-strikes" title="Caught 3 times = tied to chair!">
+          <span>!</span><strong id="hud-strike-num">0/3</strong>
+        </div>
       </div>
 
       <div class="hud-right">
@@ -95,6 +98,14 @@
           <div class="rail-kpi pts"><span>SCORE</span><strong id="rail-score">0</strong></div>
         </div>
 
+        <div class="strike-card" id="rail-strikes" title="Get caught 3 times combined and they tie you to your chair!">
+          <span class="strike-lbl">STRIKES</span>
+          <span class="strike-dots" id="rail-strike-dots">
+            <i></i><i></i><i></i>
+          </span>
+          <strong id="rail-strike-num">0/3</strong>
+        </div>
+
         <div class="rail-sticky">
           <div class="rail-sticky-lbl">TASK</div>
           <p id="rail-objective">Grab 3 items and hit the stove.</p>
@@ -110,13 +121,6 @@
             <div class="npc-mini-top"><span>Kabir</span><strong id="rail-trust-kabir">55%</strong></div>
             <div class="rail-bar slim"><div id="rail-bar-kabir" class="fill dignity"></div></div>
           </button>
-          <div class="strike-row" id="rail-strikes" title="Caught 3 times = tied to your chair!">
-            <span>CAUGHT</span>
-            <span class="strike-dots" id="rail-strike-dots">
-              <i></i><i></i><i></i>
-            </span>
-            <strong id="rail-strike-num">0/3</strong>
-          </div>
         </div>
 
         <div class="rail-block rail-guide">
