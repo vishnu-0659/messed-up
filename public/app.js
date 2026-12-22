@@ -1529,6 +1529,42 @@
       $("btn-mute").textContent = label;
       $("rail-btn-mute").textContent = label;
     });
+    function isFullscreen() {
+      return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+    function syncFullscreenUI() {
+      const active = isFullscreen();
+      ["btn-fullscreen", "rail-btn-fs"].forEach((id) => {
+        const el = $(id);
+        if (!el) return;
+        el.classList.toggle("fs-active", active);
+        el.title = active ? "Exit Fullscreen (F / Esc)" : "Fullscreen (F)";
+        el.setAttribute("aria-pressed", String(active));
+      });
+    }
+    async function toggleFullscreen() {
+      try {
+        if (isFullscreen()) {
+          const exit = document.exitFullscreen || document.webkitExitFullscreen;
+          if (exit) await exit.call(document);
+        } else {
+          const root = document.documentElement;
+          const req = root.requestFullscreen || root.webkitRequestFullscreen;
+          if (!req) {
+            toast("Fullscreen not supported here — use Add to Home Screen", "");
+            return;
+          }
+          await req.call(root);
+        }
+      } catch {
+        toast("Tap once or allow fullscreen in browser", "");
+      }
+      syncFullscreenUI();
+    }
+    $("btn-fullscreen")?.addEventListener("click", toggleFullscreen);
+    $("rail-btn-fs")?.addEventListener("click", toggleFullscreen);
+    document.addEventListener("fullscreenchange", syncFullscreenUI);
+    document.addEventListener("webkitfullscreenchange", syncFullscreenUI);
     $("rail-btn-book").addEventListener("click", () => (state ? openCookbook() : null));
     $("rail-btn-mute").addEventListener("click", () => $("btn-mute").click());
     $("rail-btn-exit").addEventListener("click", backToMenu);
@@ -1557,7 +1593,11 @@
     window.addEventListener("keydown", (e) => {
       if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
       if (e.code === "Escape" && modalOpen) closeModal();
-      if (e.code === "KeyR" && !modalOpen) openCookbook();
+      if (e.code === "KeyR" && !e.ctrlKey && !e.metaKey && !e.altKey && !modalOpen) openCookbook();
+      if (e.code === "KeyF" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
+        e.preventDefault();
+        toggleFullscreen();
+      }
     });
 
     // Quietly verify API health without cryptic jargon on Title Screen

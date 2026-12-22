@@ -453,10 +453,12 @@ kbd {
 
 .rail-actions {
   display: grid;
-  grid-template-columns: 1.4fr 1fr 1fr;
-  gap: 6px;
+  grid-template-columns: 1.35fr 0.85fr 0.72fr 0.9fr;
+  gap: 5px;
 }
 .rail-actions .icon-btn { justify-content: center; padding: 6px 4px; }
+.fs-btn { font-size: 11px; line-height: 1; padding: 4px 6px; }
+.fs-btn.fs-active { background: var(--mint); color: #0e241b; }
 
 .rail-inv-list {
   display: flex;
