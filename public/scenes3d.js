@@ -876,8 +876,8 @@ window.Scenes3D = (() => {
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 50);
-    camera.position.set(0, 2.35, 5.8);
-    camera.lookAt(0, 1.0, 0);
+    camera.position.set(0, 2.25, 6.25);
+    camera.lookAt(0, 0.45, 0);
 
     scene.add(new THREE.AmbientLight(0xf1e8ff, 0.56));
     const key = new THREE.DirectionalLight(0xffe7c2, 0.9);
@@ -889,10 +889,10 @@ window.Scenes3D = (() => {
     alarmLight.position.set(0, 2.8, 1.4);
     scene.add(alarmLight);
 
-    // Your Room floor & walls
-    scene.add(makeCheckeredFloor(13, 8, 0.72, 0x4f3e32, 0x3b2d24));
-    const wall = box(10.5, 3.6, 0.18, 0x3f2e28);
-    wall.position.set(0, 1.7, -1.9);
+    // Your Room floor & walls (extra wide so no dark edge appears at 16:9+ pan)
+    scene.add(makeCheckeredFloor(24, 12, 0.72, 0x4f3e32, 0x3b2d24));
+    const wall = box(24, 4.8, 0.18, 0x3f2e28);
+    wall.position.set(0, 2.2, -1.9);
     wall.castShadow = false;
     scene.add(wall);
 
@@ -994,10 +994,10 @@ window.Scenes3D = (() => {
       alarmLight.color.setHex(Math.sin(t * 8) > 0 ? 0xff4d5a : 0xffaa33);
       alarmLight.intensity = 2.2 + Math.sin(t * 10) * 0.7;
 
-      // Dramatic orbiting camera
+      // Dramatic orbiting camera framed so characters sit above the Game Over card
       camera.position.x = Math.sin(t * 0.7) * 0.85;
-      camera.position.y = 2.15 + Math.sin(t * 0.5) * 0.18;
-      camera.lookAt(0, 1.05, 0);
+      camera.position.y = 2.15 + Math.sin(t * 0.5) * 0.16;
+      camera.lookAt(0, 0.42, 0);
 
       renderer.render(scene, camera);
       rafId = requestAnimationFrame(animate);

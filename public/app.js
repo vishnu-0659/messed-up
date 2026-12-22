@@ -1396,8 +1396,10 @@
         const recap = await res.json();
         if (recap && recap.title && recap.summary) {
           setAiBadge(recap.provider);
-          $("go-title").textContent = recap.title;
-          $("go-summary").textContent = recap.summary;
+          if (!tiedToChair) {
+            $("go-title").textContent = recap.title;
+            $("go-summary").textContent = recap.summary;
+          }
           $("go-tip").textContent = `Tip: ${recap.tip || "Balance cheap kirana staples with smart roommate trades."}`;
         } else {
           $("go-tip").textContent = "Tip: Balance cheap kirana staples with smart roommate trades.";

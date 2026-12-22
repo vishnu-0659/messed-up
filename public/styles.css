@@ -425,7 +425,8 @@ kbd {
 #gameover-overlay.tied-mode .gameover-card {
   background: rgba(24, 19, 34, 0.9);
   backdrop-filter: blur(6px);
-  max-width: 580px;
+  max-width: 600px;
+  padding: 16px 20px;
 }
 
 .npc-mini-btn {
