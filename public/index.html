@@ -102,14 +102,21 @@
 
         <div class="rail-block">
           <div class="rail-title">ROOMMATES</div>
-          <button class="npc-mini-btn" id="rail-npc-arjun" title="Inspect Arjun">
+          <button class="npc-mini-btn" id="rail-npc-arjun" title="Talk or trade">
             <div class="npc-mini-top"><span>Arjun</span><strong id="rail-trust-arjun">55%</strong></div>
             <div class="rail-bar slim"><div id="rail-bar-arjun" class="fill energy"></div></div>
           </button>
-          <button class="npc-mini-btn" id="rail-npc-kabir" title="Inspect Kabir">
+          <button class="npc-mini-btn" id="rail-npc-kabir" title="Talk or trade">
             <div class="npc-mini-top"><span>Kabir</span><strong id="rail-trust-kabir">55%</strong></div>
             <div class="rail-bar slim"><div id="rail-bar-kabir" class="fill dignity"></div></div>
           </button>
+        </div>
+
+        <div class="rail-block rail-guide">
+          <div class="rail-title">WING RULES</div>
+          <div>&bull; Hit their light = pocket check</div>
+          <div>&bull; Mess / Stove / Nap = SAFE</div>
+          <div>&bull; Favors rebuild cash + trust</div>
         </div>
       </aside>
 
@@ -154,7 +161,7 @@
             </div>
 
             <div class="hero-meta">
-              <span class="provider-note" id="server-status">kitchen ready</span>
+              <span class="provider-note" id="server-status">WASD / Click &bull; E to interact &bull; Audio on</span>
             </div>
           </div>
         </section>
@@ -169,20 +176,20 @@
             </div>
 
             <div class="mode-grid">
-              <button class="mode-card" data-mode="broke">
+              <button class="mode-card featured" data-mode="broke">
                 <div class="mode-top">
                   <span class="mode-num">01</span>
-                  <span class="mode-tag">3 NIGHTS</span>
+                  <span class="mode-tag hot">CORE</span>
                 </div>
                 <h3>Broke Till Friday</h3>
                 <p>₹100 budget. Keep Food, Energy and Rep alive for 3 nights.</p>
-                <div class="mode-best" id="best-broke">BEST —</div>
+                <div class="mode-best" id="best-broke">UNPLAYED</div>
               </button>
 
-              <button class="mode-card featured" data-mode="daily">
+              <button class="mode-card" data-mode="daily">
                 <div class="mode-top">
                   <span class="mode-num">02</span>
-                  <span class="mode-tag hot">TODAY</span>
+                  <span class="mode-tag">TODAY</span>
                 </div>
                 <h3>Daily Fridge</h3>
                 <p>Same cursed pantry for everyone today. New seed every midnight.</p>
@@ -196,7 +203,7 @@
                 </div>
                 <h3>Power Cut Blitz</h3>
                 <p>150 seconds before lights out. Cook the highest-scoring plates.</p>
-                <div class="mode-best" id="best-rush">BEST —</div>
+                <div class="mode-best" id="best-rush">UNPLAYED</div>
               </button>
             </div>
 
@@ -238,6 +245,7 @@
 
             <div class="go-actions">
               <button id="btn-play-again" class="primary-btn">Run It Back</button>
+              <button id="btn-copy-card" class="ghost-btn">Copy Run Card</button>
               <button id="btn-go-menu" class="ghost-btn">Modes</button>
               <button id="btn-go-cookbook" class="ghost-btn">Book</button>
             </div>
@@ -270,6 +278,13 @@
           </div>
           <div id="rail-plates" class="rail-plates-list">
             <div class="inv-empty">none yet — hit the stove</div>
+          </div>
+        </div>
+
+        <div class="rail-block rail-feed-block">
+          <div class="rail-title">LIVE FEED</div>
+          <div id="rail-feed" class="rail-feed-list">
+            <div class="inv-empty">quiet night in Wing B...</div>
           </div>
         </div>
 

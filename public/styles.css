@@ -585,7 +585,7 @@ button, a, select, input {
 }
 
 .title-overlay {
-  background: rgba(20, 16, 28, 0.92);
+  background: rgba(16, 12, 24, 0.72);
 }
 
 .title-card {
@@ -654,11 +654,46 @@ button, a, select, input {
   border-top: 2px dashed var(--line);
 }
 
+.rail-guide {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--muted);
+  gap: 3px;
+}
+.rail-feed-block { max-height: 116px; overflow: hidden; }
+.rail-feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 10px;
+  color: #dfd3c0;
+}
+.feed-line {
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: #241e30;
+  border-left: 2.5px solid var(--maggi);
+  line-height: 1.25;
+}
+.feed-line.bad { border-left-color: var(--chili); color: #fecdd3; }
+.feed-line.good { border-left-color: var(--mint); color: #a7f3d0; }
+
+.canvas-shell.danger {
+  border-color: var(--chili) !important;
+  box-shadow: 0 0 0 3px rgba(255, 89, 94, 0.55), 6px 6px 0 #0b080f !important;
+}
+
 .mode-header-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-bottom: 16px;
+}
+.mode-header-row .eyebrow {
+  font-family: "Silkscreen", monospace;
+  font-size: 14px;
+  letter-spacing: 0.04em;
 }
 
 .rename-wrap {
@@ -690,9 +725,10 @@ button, a, select, input {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-family: "Silkscreen", monospace;
-  font-size: 8.5px;
-  color: var(--muted);
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: #dfd3c0;
 }
 .rename-panel input {
   width: 100%;
@@ -1060,21 +1096,22 @@ button, a, select, input {
 }
 .fs-bottom-dock .cook-slots { margin-bottom: 8px; }
 .fs-bottom-dock .cook-slot { min-height: 54px; padding: 6px; }
-.fs-bottom-dock .item-grid { margin: 6px 0; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); }
+.fs-bottom-dock .item-grid { margin: 6px 0; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 
 .scene3d-toss-btn {
   position: fixed;
-  right: max(16px, env(safe-area-inset-right));
-  bottom: calc(min(44vh, 260px) + 22px);
+  left: 50%;
+  transform: translateX(calc(min(380px, 46vw) - 108px));
+  bottom: calc(min(44vh, 226px) + 22px);
   z-index: 63;
-  padding: 10px 16px;
-  border-radius: 10px;
+  padding: 9px 14px;
+  border-radius: 9px;
   background: var(--maggi);
   color: var(--paper-ink);
   border: 2.5px solid var(--ink);
-  box-shadow: 4px 4px 0 #0a070e;
+  box-shadow: 3px 3px 0 #0a070e;
   font-family: "Silkscreen", monospace;
-  font-size: 11px;
+  font-size: 10.5px;
   cursor: pointer;
 }
 .scene3d-toss-btn:hover { background: #ffd866; transform: translate(-1px, -1px); }
@@ -1687,7 +1724,7 @@ button, a, select, input {
 }
 @media (max-width: 720px) {
   .fs-bottom-dock { max-height: 48vh; padding: 10px; width: calc(100vw - 12px); bottom: max(6px, env(safe-area-inset-bottom)); }
-  .scene3d-toss-btn { bottom: calc(48vh + 12px); right: 10px; padding: 7px 11px; font-size: 9.5px; }
+  .scene3d-toss-btn { left: auto; transform: none; bottom: calc(48vh + 12px); right: 10px; padding: 7px 11px; font-size: 9.5px; }
   .fs-header h2 { font-size: 12.5px; }
   .fs-header .modal-sub { display: none; }
 }

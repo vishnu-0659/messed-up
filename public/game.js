@@ -786,6 +786,48 @@ window.HostelWorld = (() => {
       ctx.fill();
     });
 
+    // Hostel Environmental Storytelling Props (lived-in corridor & rooms!)
+    // Corridor water cooler + trash bin + noticeboard
+    ctx.fillStyle = "#38bdf8";
+    roundRect(306, 214, 18, 22, 4); ctx.fill();
+    ctx.fillStyle = "#e2e8f0";
+    roundRect(306, 232, 18, 12, 3); ctx.fill();
+    ctx.fillStyle = "#92400e";
+    roundRect(574, 212, 48, 10, 3); ctx.fill(); // Noticeboard on wall
+    ctx.fillStyle = "#fef3c7";
+    ctx.fillRect(580, 214, 9, 6);
+    ctx.fillRect(594, 214, 10, 6);
+    ctx.fillRect(608, 214, 8, 6);
+    ctx.fillStyle = "#475569";
+    roundRect(634, 214, 18, 20, 5); ctx.fill(); // Steel bin
+    // Slippers outside Your Room + Mess door
+    ctx.fillStyle = "#f59e0b";
+    roundRect(216, 314, 9, 13, 3); ctx.fill();
+    roundRect(228, 314, 9, 13, 3); ctx.fill();
+    // Cozy rug & poster in Your Room
+    ctx.fillStyle = "rgba(251, 191, 36, 0.16)";
+    roundRect(184, 386, 118, 72, 10); ctx.fill();
+    ctx.fillStyle = "#4f46e5";
+    roundRect(202, 412, 26, 18, 3); ctx.fill(); // Laptop/notebook on floor
+    // Yoga mat & protein tub in Arjun's Room
+    ctx.fillStyle = "rgba(251, 113, 133, 0.25)";
+    roundRect(198, 72, 62, 30, 6); ctx.fill();
+    ctx.fillStyle = "#111827";
+    roundRect(236, 52, 22, 16, 4); ctx.fill();
+    ctx.fillStyle = "#fb7185";
+    ctx.fillRect(236, 56, 22, 5);
+    // Beanbag & coffee mugs in Kabir's Room
+    ctx.fillStyle = "rgba(129, 140, 248, 0.28)";
+    ctx.beginPath(); ctx.arc(718, 86, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#f5efe2";
+    ctx.beginPath(); ctx.arc(798, 104, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(812, 108, 5, 0, Math.PI * 2); ctx.fill();
+    // Small plastic stools near Kirana
+    ctx.fillStyle = "#ef4444";
+    ctx.beginPath(); ctx.arc(374, 468, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#3b82f6";
+    ctx.beginPath(); ctx.arc(584, 468, 9, 0, Math.PI * 2); ctx.fill();
+
     // Ripples
     for (const r of ripples) {
       ctx.strokeStyle = r.color;

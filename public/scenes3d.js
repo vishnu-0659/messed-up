@@ -176,11 +176,11 @@ window.Scenes3D = (() => {
       headGroup.add(bun);
     }
     if (cfg.chefHat) {
-      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.16, 8), mat(0xfbf7ee));
-      brim.position.y = 0.34;
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.14, 8), mat(0xfbf7ee));
+      brim.position.y = 0.27;
       const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(0.29, 0), mat(0xfbf7ee));
-      puff.position.y = 0.56;
-      puff.scale.set(1.05, 0.85, 1.05);
+      puff.position.y = 0.45;
+      puff.scale.set(1.06, 0.82, 1.06);
       headGroup.add(brim, puff);
     }
 
@@ -276,13 +276,13 @@ window.Scenes3D = (() => {
     flameLight.position.set(0.45, 1.55, 0.3);
     scene.add(flameLight);
 
-    // Checkered cream & terracotta floor (matches reference!)
-    const floor = makeCheckeredFloor(9, 6, 0.72, 0xf2e4cc, 0xb85c48);
+    // Extended checkered cream & terracotta floor + wide hostel wall backdrop (fills 1440x810!)
+    const floor = makeCheckeredFloor(15, 9, 0.72, 0xf2e4cc, 0xb85c48);
     scene.add(floor);
 
-    // Teal back wall
-    const backWall = box(6.6, 3.2, 0.2, 0x4b7470);
-    backWall.position.set(0, 1.55, -2.0);
+    // Wide teal back wall
+    const backWall = box(11.4, 3.6, 0.2, 0x4b7470);
+    backWall.position.set(0, 1.75, -2.0);
     backWall.castShadow = false;
     scene.add(backWall);
 
@@ -667,10 +667,10 @@ window.Scenes3D = (() => {
     rim.position.set(0, 2.3, -1.2);
     scene.add(rim);
 
-    // Room floor & wall
-    scene.add(makeCheckeredFloor(7, 5, 0.72, th.floor1, th.floor2));
-    const wall = box(5.4, 2.8, 0.18, th.wall);
-    wall.position.set(0, 1.35, -1.7);
+    // Wide room floor & wall (fills widescreen cleanly!)
+    scene.add(makeCheckeredFloor(13, 8, 0.72, th.floor1, th.floor2));
+    const wall = box(10.2, 3.4, 0.18, th.wall);
+    wall.position.set(0, 1.65, -1.7);
     wall.castShadow = false;
     scene.add(wall);
 

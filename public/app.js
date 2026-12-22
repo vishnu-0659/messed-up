@@ -50,6 +50,7 @@
   let heatRaf = null;
   let modalOpen = false;
   let toastTimer = null;
+  let onModalDismiss = null;
 
   function todayIST() {
     const now = new Date();
@@ -73,12 +74,24 @@
     return `${h12}:${String(min).padStart(2, "0")} ${ampm}`;
   }
 
+  let feedLog = [];
+
+  function pushFeed(msg, kind = "") {
+    if (!msg) return;
+    feedLog.unshift({ msg: msg.slice(0, 62), kind });
+    feedLog = feedLog.slice(0, 3);
+    const box = $("rail-feed");
+    if (!box) return;
+    box.innerHTML = feedLog.map((f) => `<div class="feed-line ${f.kind}">${f.msg}</div>`).join("");
+  }
+
   function toast(msg, kind = "") {
     const el = $("toast");
     el.textContent = msg;
     el.className = `toast ${kind}`;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.add("hidden"), 3200);
+    if (state?.active) pushFeed(msg, kind);
   }
 
   function setAiBadge(provider) {
@@ -151,8 +164,8 @@
   }
 
   function updateTitleMeta() {
-    $("best-broke").textContent = save.best.broke ? `BEST ${save.best.broke}` : "BEST —";
-    $("best-rush").textContent = save.best.rush ? `BEST ${save.best.rush}` : "BEST —";
+    $("best-broke").textContent = save.best.broke ? `BEST ${save.best.broke}` : "UNPLAYED";
+    $("best-rush").textContent = save.best.rush ? `BEST ${save.best.rush}` : "UNPLAYED";
     $("best-daily").textContent = `STREAK ${save.streak || 0}`;
     $("title-cook-count").textContent = save.recipes.length;
     $("cook-count").textContent = save.recipes.length;
@@ -238,9 +251,9 @@
     $("rail-trust-kabir").textContent = `${state.npcs.kabir.trust}%`;
     $("rail-bar-kabir").style.width = `${state.npcs.kabir.trust}%`;
 
-    // Pockets list (click any item when you have 3 to jump straight to stove!)
+    // Pockets list (never shows confusing 4/3 — shows 3+ READY or X/3 MIN!)
     const invCount = $("rail-inv-count");
-    invCount.textContent = `${state.inventory.length}/3`;
+    invCount.textContent = state.inventory.length >= 3 ? `${state.inventory.length} READY` : `${state.inventory.length}/3 MIN`;
     invCount.classList.toggle("ready", state.inventory.length >= 3);
     const invBox = $("rail-inventory");
     if (!state.inventory.length) {
@@ -248,7 +261,7 @@
     } else {
       invBox.innerHTML = state.inventory.map((it) => {
         const meta = ING[it.id] || { emoji: "?", name: it.id };
-        return `<button class="rail-inv-item ${it.stolen ? "stolen" : ""}" data-rail-inv="1" title="${state.inventory.length >= 3 ? "Click to cook at stove" : "In your pocket"}"><span>${meta.emoji} ${meta.name}</span>${it.stolen ? `<span class="item-badge steal">HOT</span>` : ""}</button>`;
+        return `<button class="rail-inv-item ${it.stolen ? "stolen" : ""}" data-rail-inv="1" title="${it.stolen ? "Stolen — stay out of their light!" : state.inventory.length >= 3 ? "Click to cook at stove" : "In your pocket"}"><span>${meta.emoji} ${meta.name}</span>${it.stolen ? `<span class="item-badge steal">STOLEN</span>` : ""}</button>`;
       }).join("");
       invBox.querySelectorAll("[data-rail-inv]").forEach((b) => {
         b.addEventListener("click", () => {
@@ -388,6 +401,8 @@
     }
 
     state = createFreshState(mode, dailySeed);
+    feedLog = [];
+    if ($("rail-feed")) $("rail-feed").innerHTML = `<div class="inv-empty">night ${state.day} started...</div>`;
     window.HostelWorld.setNpcNames(getCustomNames());
     $("title-overlay").classList.add("hidden");
     $("mode-overlay").classList.add("hidden");
@@ -448,6 +463,11 @@
   function closeModal() {
     modalOpen = false;
     cancelAnimationFrame(heatRaf);
+    if (onModalDismiss) {
+      const fn = onModalDismiss;
+      onModalDismiss = null;
+      fn();
+    }
     window.Scenes3D?.unmount();
     window.HostelWorld.setPlayerSafe(false);
     $("modal-overlay").classList.remove("fs-mode");
@@ -464,8 +484,8 @@
     window.SoundFX.fridge();
     const watcher = window.HostelWorld.isNpcWatchingFridge();
     const warn = watcher
-      ? `<div class="toast bad" style="position:static;transform:none;margin-bottom:10px;display:inline-block;">👀 ${watcher.name} is right outside — stealing will get you caught!</div>`
-      : `<div style="font-size:12px;color:#6ee7b7;margin-bottom:10px;">✅ Coast looks clear right now. Tagged items raise theft risk!</div>`;
+      ? `<div class="toast bad" style="position:static;transform:none;margin-bottom:10px;display:inline-block;">${watcher.name} is right outside — stealing will get you caught!</div>`
+      : `<div style="font-size:12px;color:#fcd34d;margin-bottom:10px;">Coast clear for now. Tagged items trigger an AMOK search when their owner checks!</div>`;
 
     const cards = state.fridge.map((slot, idx) => {
       const m = ING[slot.id];
@@ -515,13 +535,12 @@
             closeModal();
             return;
           }
-          // Sneaky theft succeeded — mark owner missing so they go AMOK when checking!
+          // Sneaky theft succeeded — no instant trust loss until owner discovers it or catches you!
           state.inventory.push({ id: slot.id, stolen: true, stolenFrom: slot.owner });
           window.HostelWorld.markItemMissing(slot.owner);
-          ownerNpc.memory.push(`Suspiciously lost ${ING[slot.id].name} (Day ${state.day})`);
-          ownerNpc.trust = Math.max(0, ownerNpc.trust - 8);
+          ownerNpc.memory.push(`Lost ${ING[slot.id].name} (Day ${state.day})`);
           window.SoundFX.pickup();
-          toast(`Swiped ${ownerNpc.name}'s ${ING[slot.id].name}! Don't hit their light!`, "good");
+          toast(`Swiped ${ownerNpc.name}'s ${ING[slot.id].name}! Stay out of their light!`, "good");
         } else {
           state.inventory.push({ id: slot.id, stolen: false });
           window.SoundFX.pickup();
@@ -682,7 +701,7 @@
       <div class="scene3d-fullscreen" id="kitchen-3d-stage"></div>
       <div class="fs-header">
         <div class="modal-icon">🍳</div>
-        <div><h2>Induction Stove</h2><div class="modal-sub">Safe while cooking &bull; Pick 3 items &amp; toss the pan!</div></div>
+        <div><h2 id="stove-hdr-title">Induction Stove</h2><div class="modal-sub" id="stove-hdr-sub">Safe zone &bull; Pick 3 items to cook</div></div>
       </div>
       <button class="scene3d-toss-btn" id="btn-3d-toss" type="button">TOSS PAN</button>
       <div class="fs-bottom-dock" id="stove-ui"></div>
@@ -750,6 +769,7 @@
       heatPos = 5;
       heatDir = 1;
       kitchen3d?.setMode("heat");
+      if ($("stove-hdr-sub")) $("stove-hdr-sub").textContent = "Press Space or tap PULL OFF HEAT in the sweet spot!";
       const pickedNames = selected.map((i) => `${ING[state.inventory[i].id].emoji} ${ING[state.inventory[i].id].name}`).join(" + ");
       ui.innerHTML = `
         <div style="font-size:12px;color:var(--muted);margin-bottom:6px;text-align:center;">${pickedNames}</div>
@@ -764,7 +784,7 @@
             <div class="heat-cursor" id="heat-cursor" style="left:5%"></div>
           </div>
         </div>
-        <button class="primary-btn" id="btn-stop-heat" style="width:100%;font-size:14px;padding:13px;">PULL OFF HEAT!</button>
+        <button class="primary-btn" id="btn-stop-heat" style="width:100%;font-size:14px;padding:13px;">PULL OFF HEAT (SPACE)</button>
       `;
 
       window.SoundFX.sizzle();
@@ -784,9 +804,23 @@
       };
       heatRaf = requestAnimationFrame(tick);
 
+      const onHeatKey = (e) => {
+        if (heatPhase !== "heat") { window.removeEventListener("keydown", onHeatKey); return; }
+        if (e.code === "Space" || e.code === "Enter") {
+          e.preventDefault();
+          window.removeEventListener("keydown", onHeatKey);
+          $("btn-stop-heat")?.click();
+        }
+      };
+      window.addEventListener("keydown", onHeatKey);
+
       $("btn-stop-heat").addEventListener("click", async () => {
+        if (heatPhase !== "heat") return;
+        window.removeEventListener("keydown", onHeatKey);
         heatPhase = "cooking";
         cancelAnimationFrame(heatRaf);
+        $("btn-3d-toss")?.classList.add("hidden");
+        if ($("stove-hdr-sub")) $("stove-hdr-sub").textContent = "Tasting your creation...";
         const center = sweetStart + sweetWidth / 2;
         const dist = Math.abs(heatPos - center);
         let quality = "good";
@@ -872,6 +906,12 @@
           return `<span class="delta-chip ${cls}">${label} ${sign}${v}</span>`;
         };
 
+        if ($("stove-hdr-title")) $("stove-hdr-title").textContent = "Served!";
+        if ($("stove-hdr-sub")) $("stove-hdr-sub").textContent = `Heat: ${quality.toUpperCase()} (${heatScore}/100) • Wing B Ticket`;
+
+        const shareTarget = state.npcs.arjun.trust <= state.npcs.kabir.trust ? "arjun" : "kabir";
+        const shareName = state.npcs[shareTarget].name;
+
         if ($("stove-ui")) {
           $("stove-ui").innerHTML = `
             <div class="dish-result">
@@ -880,31 +920,54 @@
                   <div class="dish-badge">${dish.badge}</div>
                   <div class="dish-name" style="margin-top:6px;">${dish.dish_name}</div>
                 </div>
-                <div class="dish-score">${dish.rating}</div>
+                <div class="dish-score">${dish.rating}<span style="font-size:12px;opacity:.65">/100</span></div>
               </div>
               <p class="dish-note">"${dish.tasting_note}"</p>
               <div class="delta-row">
-                ${chip("Hunger", dish.hunger_gain)}
-                ${chip("Energy", dish.energy_delta)}
-                ${chip("Dignity", dish.dignity_delta)}
-                <span class="delta-chip pos">+${scoreGain} PTS</span>
+                ${chip("FOOD", dish.hunger_gain)}
+                ${chip("ENERGY", dish.energy_delta)}
+                ${chip("REP", dish.dignity_delta)}
+                <span class="delta-chip pos">+${scoreGain} PT</span>
                 ${dish.side_effect && dish.side_effect !== "None" ? `<span class="delta-chip">${dish.side_effect}</span>` : ""}
               </div>
             </div>
-            <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:12px;">
-              <button class="primary-btn" id="btn-eat-done">Back to Corridor</button>
+            <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:10px;">
+              <button class="ghost-btn" id="btn-share-dish">Share w/ ${shareName} (+22T, +40 PT)</button>
+              <button class="primary-btn" id="btn-eat-done">Eat All &amp; Exit</button>
             </div>
           `;
         }
 
-        applyStats({
-          hunger: dish.hunger_gain,
-          energy: dish.energy_delta,
-          dignity: dish.dignity_delta,
-          score: scoreGain,
+        const eatAll = () => {
+          onModalDismiss = null;
+          applyStats({
+            hunger: dish.hunger_gain,
+            energy: dish.energy_delta,
+            dignity: dish.dignity_delta,
+            score: scoreGain,
+          });
+        };
+        onModalDismiss = eatAll;
+
+        $("btn-share-dish")?.addEventListener("click", () => {
+          onModalDismiss = null;
+          const targetNpc = state.npcs[shareTarget];
+          targetNpc.trust = Math.min(100, targetNpc.trust + 22);
+          targetNpc.memory.push(`Shared ${dish.dish_name} (Day ${state.day})`);
+          applyStats({
+            hunger: Math.round(dish.hunger_gain * 0.55),
+            energy: Math.round(dish.energy_delta * 0.6),
+            dignity: dish.dignity_delta + 10,
+            score: scoreGain + 40,
+          });
+          toast(`Shared half w/ ${targetNpc.name}! +22 Trust, +10 REP, +40 PT.`, "good");
+          closeModal();
         });
 
-        $("btn-eat-done")?.addEventListener("click", closeModal);
+        $("btn-eat-done")?.addEventListener("click", () => {
+          eatAll();
+          closeModal();
+        });
       });
     }
 
@@ -1400,6 +1463,7 @@
         const sp = $("safe-pill");
         const chasing = Boolean(amokName && state?.active && !safe && !modalOpen);
         window.SoundFX.setMusicMood(chasing ? "chase" : "chill");
+        document.querySelector(".canvas-shell")?.classList.toggle("danger", chasing);
         if (!ab || !sp) return;
         if (amokName && state?.active) {
           ab.textContent = `${amokName.toUpperCase()} IS SEARCHING EVERY ROOM!`;
@@ -1441,6 +1505,20 @@
     $("btn-restart-mini").addEventListener("click", backToMenu);
     $("btn-go-menu").addEventListener("click", backToMenu);
     $("btn-play-again").addEventListener("click", () => startGame(state?.mode || "broke"));
+    $("btn-copy-card").addEventListener("click", async () => {
+      const score = $("go-score").textContent;
+      const dishes = $("go-dishes").textContent;
+      const title = $("go-title").textContent;
+      const peak = $("go-best-dish").classList.contains("hidden") ? "" : ` | ${$("go-best-dish").textContent.replace("🏅 ", "")}`;
+      const text = `MESSED UP — ${title} | ${score} PT | ${dishes} plate(s)${peak} | play: https://messedup.live`;
+      try {
+        await navigator.clipboard.writeText(text);
+        $("btn-copy-card").textContent = "Copied!";
+        setTimeout(() => { $("btn-copy-card").textContent = "Copy Run Card"; }, 1800);
+      } catch {
+        toast(text, "");
+      }
+    });
     $("btn-next-day").addEventListener("click", advanceDay);
 
     window.addEventListener("keydown", (e) => {
@@ -1449,14 +1527,18 @@
       if (e.code === "KeyR" && !modalOpen) openCookbook();
     });
 
-    // Check API health status quietly
+    // Quietly verify API health without cryptic jargon on Title Screen
     try {
       const res = await fetch("/api/health");
       if (res.ok) {
-        $("server-status").textContent = "kitchen open";
+        const h = await res.json();
+        const live = h.providers?.groq || h.providers?.gemini;
+        $("server-status").textContent = live
+          ? "WASD / Click • E to play • AI Live • Audio on"
+          : "WASD / Click • E to play • Audio on";
       }
     } catch {
-      $("server-status").textContent = "offline mode";
+      $("server-status").textContent = "WASD / Click • E to play • Audio on";
     }
   });
 })();
