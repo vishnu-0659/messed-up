@@ -324,7 +324,7 @@ def _fallback_cook(req: CookRequest) -> dict[str, Any]:
 
     side_effect = "None"
     if req.heat_quality == "burnt":
-        side_effect = "Smoke Alarm Warning (-Dignity)"
+        side_effect = "Smoke Alarm Warning (-REP)"
     elif "coffee" in id_set:
         side_effect = "Wired Until 4 AM (+Energy)"
     elif "chilli" in id_set and "curd" not in id_set:

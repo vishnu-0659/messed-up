@@ -300,7 +300,7 @@
     state.score = Math.max(0, state.score + score);
 
     const pos = window.HostelWorld.getPlayerPos();
-    if (hunger > 0) window.HostelWorld.addFloater(`+${Math.round(hunger)} Hunger`, pos.x, pos.y - 44, "#fde68a");
+    if (hunger > 0) window.HostelWorld.addFloater(`+${Math.round(hunger)} FOOD`, pos.x, pos.y - 44, "#fde68a");
     if (budget < 0) window.HostelWorld.addFloater(`-₹${Math.abs(Math.round(budget))}`, pos.x + 28, pos.y - 26, "#fca5a5");
     if (score > 0) window.HostelWorld.addFloater(`+${Math.round(score)} PTS`, pos.x - 24, pos.y - 58, "#6ee7b7");
     updateHUD();
