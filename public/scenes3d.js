@@ -135,11 +135,11 @@ window.Scenes3D = (() => {
 
     // Hair / cap
     const hair = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(0.31, 0),
+      new THREE.IcosahedronGeometry(0.345, 0),
       mat(cfg.hair || 0x1e1820)
     );
-    hair.position.set(0, 0.13, -0.05);
-    hair.scale.set(1.03, 0.68, 1.02);
+    hair.position.set(0, 0.165, -0.03);
+    hair.scale.set(1.06, 0.78, 1.08);
     headGroup.add(hair);
 
     // Optional accessories

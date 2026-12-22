@@ -167,7 +167,7 @@
     } else if (state.hunger < 45) {
       obj.textContent = "Hungry! Head to YOUR STOVE (bottom-left) & cook 3 items!";
     } else {
-      obj.textContent = "Cook high-rated AI combos on your Stove to boost score!";
+      obj.textContent = "Cook high-rated combos on your Stove to boost score!";
     }
 
     $("btn-next-day").classList.toggle("hidden", state.mode === "rush" || state.cookedDishes.length === 0 || state.day >= state.maxDays);
