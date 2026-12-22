@@ -657,7 +657,10 @@
               recent_dishes: state.cookedDishes.map((d) => d.dish_name),
             }),
           });
-          dish = await res.json();
+          if (!res.ok) throw new Error(`cook_${res.status}`);
+          const parsed = await res.json();
+          if (!parsed || typeof parsed.rating !== "number" || !parsed.dish_name) throw new Error("bad_dish_payload");
+          dish = parsed;
         } catch {
           dish = {
             dish_name: "Mystery Midnight Pan",
@@ -815,7 +818,10 @@
               day: state.day,
             }),
           });
-          data = await res.json();
+          if (!res.ok) throw new Error(`npc_${res.status}`);
+          const parsed = await res.json();
+          if (!parsed || !parsed.reply) throw new Error("bad_npc_payload");
+          data = parsed;
         } catch {
           data = { reply: "Too sleepy right now, try again!", trust_delta: 0, give_item: null, take_item: null, cash_delta: 0, dignity_delta: 0, outcome: "chat", memory_note: "", provider: "local-npc" };
         }
@@ -956,10 +962,16 @@
       });
       if (res.ok) {
         const recap = await res.json();
-        setAiBadge(recap.provider);
-        $("go-title").textContent = recap.title;
-        $("go-summary").textContent = recap.summary;
-        $("go-tip").textContent = `Tip: ${recap.tip}`;
+        if (recap && recap.title && recap.summary) {
+          setAiBadge(recap.provider);
+          $("go-title").textContent = recap.title;
+          $("go-summary").textContent = recap.summary;
+          $("go-tip").textContent = `Tip: ${recap.tip || "Balance cheap kirana staples with smart roommate trades."}`;
+        } else {
+          $("go-tip").textContent = "Tip: Balance cheap kirana staples with smart roommate trades.";
+        }
+      } else {
+        $("go-tip").textContent = "Tip: Balance cheap kirana staples with smart roommate trades.";
       }
     } catch {
       $("go-tip").textContent = "Tip: Balance cheap kirana staples with smart roommate trades.";

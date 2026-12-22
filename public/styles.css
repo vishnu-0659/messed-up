@@ -63,8 +63,8 @@ kbd {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px;
-  padding: 7px 12px;
+  gap: 6px;
+  padding: 6px 10px;
   border-radius: 14px;
   background: rgba(25, 31, 46, 0.92);
   border: 1px solid var(--line);
@@ -75,7 +75,7 @@ kbd {
 .hud-left, .hud-stats, .hud-right {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   flex-shrink: 0;
 }
 
