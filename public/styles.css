@@ -20,25 +20,31 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html, body {
   width: 100%;
-  height: 100%;
+  height: 100vh;
+  height: 100dvh;
   overflow: hidden;
+  overscroll-behavior: none;
   background: radial-gradient(circle at 20% 0%, #241e30 0%, var(--bg-deep) 55%, #0c0f18 100%);
   color: var(--text);
   font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 #app {
   display: flex;
   flex-direction: column;
-  width: 100vw;
+  width: 100%;
   height: 100vh;
-  padding: 10px 14px;
-  gap: 8px;
+  height: 100dvh;
+  padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  gap: 6px;
 }
 
 .hidden {
@@ -217,6 +223,16 @@ kbd {
   height: 100%;
   display: block;
   cursor: pointer;
+  touch-action: none;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+button, a, select, input {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 .interact-btn {
@@ -306,9 +322,10 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 18px;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   overflow-y: auto;
-  background: rgba(10, 14, 24, 0.78);
+  -webkit-overflow-scrolling: touch;
+  background: rgba(10, 14, 24, 0.8);
   backdrop-filter: blur(7px);
   z-index: 50;
 }
@@ -950,8 +967,58 @@ kbd {
   .budget-pill, .score-pill { font-size: 12px; padding: 4px 8px; }
 }
 @media (max-width: 900px) {
-  .mode-grid { grid-template-columns: 1fr; }
+  .mode-grid { grid-template-columns: 1fr; gap: 8px; margin-bottom: 12px; }
   .stat-bar { width: 30px; }
   .controls-hint { display: none; }
   .objective-box { display: none; }
+}
+@media (max-width: 720px) {
+  #app { padding: max(5px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); gap: 5px; }
+  .hud { padding: 5px 7px; gap: 4px; border-radius: 11px; justify-content: center; }
+  .brand-mini, .mode-chip { display: none; }
+  .hud-left, .hud-stats, .hud-right { gap: 4px; }
+  .time-chip { font-size: 10px; padding: 3px 6px; }
+  .stat-pill { padding: 3px 5px; gap: 3px; border-radius: 8px; }
+  .stat-icon { font-size: 11px; }
+  .stat-bar { width: 24px; height: 6px; }
+  .stat-num { font-size: 10px; min-width: 17px; }
+  .budget-pill, .score-pill { font-size: 10.5px; padding: 3px 6px; border-radius: 8px; }
+  .icon-btn { padding: 4px 7px; font-size: 11px; border-radius: 7px; }
+  .canvas-shell { border-radius: 12px; width: 100%; }
+  .ai-badge { font-size: 8.5px; padding: 2px 7px; top: 2px; }
+  .toast { font-size: 10.5px; padding: 5px 10px; top: 6px; left: 6px; max-width: calc(100% - 12px); }
+  .interact-btn { bottom: 7px; padding: 7px 13px; font-size: 12px; gap: 6px; }
+  .interact-btn kbd { display: none; }
+  .dock { padding: 5px 7px; gap: 6px; border-radius: 11px; flex-wrap: wrap; }
+  .inventory-strip { justify-content: flex-start; width: 100%; gap: 4px; }
+  .inv-chip { font-size: 10.5px; padding: 3px 7px; border-radius: 8px; }
+  .inv-empty { font-size: 10.5px; }
+  .mini-action { font-size: 10.5px; padding: 4px 8px; }
+  .overlay { align-items: flex-start; padding: max(10px, env(safe-area-inset-top)) 10px max(20px, env(safe-area-inset-bottom)); }
+  .title-card { padding: 16px 14px 14px; border-radius: 16px; margin: auto 0; }
+  .eyebrow { font-size: 9.5px; letter-spacing: 0.08em; }
+  .game-title { font-size: 40px; margin-bottom: 6px; }
+  .subtitle { font-size: 12.5px; margin-bottom: 12px; line-height: 1.4; }
+  .mode-card { padding: 11px 12px; border-radius: 12px; gap: 3px; }
+  .mode-card h3 { font-size: 15.5px; }
+  .mode-card p { font-size: 11.5px; }
+  .mode-emoji { font-size: 19px; }
+  .title-footer { flex-direction: column; gap: 6px; }
+  .modal-card { padding: 16px 14px; border-radius: 16px; max-height: none; margin: auto 0; }
+  .modal-header h2 { font-size: 19px; }
+  .item-grid { grid-template-columns: 1fr; gap: 7px; }
+  .item-btn { padding: 9px 10px; }
+  .go-stats { grid-template-columns: repeat(2, 1fr); }
+  .gameover-card h2 { font-size: 28px; }
+  .npc-select-row { grid-template-columns: 1fr; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #app { padding: 4px 8px; gap: 4px; }
+  .hud { padding: 3px 8px; }
+  .brand-mini, .mode-chip { display: none; }
+  .dock { padding: 3px 8px; }
+  .objective-box { display: none; }
+  .controls-hint { display: none; }
+  .interact-btn { bottom: 6px; padding: 6px 12px; font-size: 11.5px; }
+  .interact-btn kbd { display: none; }
 }

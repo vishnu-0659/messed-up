@@ -726,17 +726,18 @@ window.HostelWorld = (() => {
     });
     window.addEventListener("keyup", (e) => { keys[e.code] = false; });
 
-    canvas.addEventListener("pointerdown", (e) => {
-      if (frozen) return;
+    let dragging = false;
+    const setTargetFromPointer = (e, allowZone) => {
       const rect = canvas.getBoundingClientRect();
       const x = ((e.clientX - rect.left) / rect.width) * W;
       const y = ((e.clientY - rect.top) / rect.height) * H;
-      // Check if clicking an interactable directly
       let targetZone = null;
-      for (const z of zones) {
-        if (Math.hypot(x - z.x, y - z.y) < 46) {
-          targetZone = z;
-          break;
+      if (allowZone) {
+        for (const z of zones) {
+          if (Math.hypot(x - z.x, y - z.y) < 46) {
+            targetZone = z;
+            break;
+          }
         }
       }
       if (targetZone) {
@@ -748,7 +749,21 @@ window.HostelWorld = (() => {
       } else {
         clickTarget = { x, y, zoneId: null };
       }
+    };
+
+    canvas.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      if (frozen) return;
+      dragging = true;
+      setTargetFromPointer(e, true);
     });
+    canvas.addEventListener("pointermove", (e) => {
+      if (!dragging || frozen) return;
+      e.preventDefault();
+      setTargetFromPointer(e, false);
+    });
+    window.addEventListener("pointerup", () => { dragging = false; });
+    window.addEventListener("pointercancel", () => { dragging = false; });
 
     if (!rafId) rafId = requestAnimationFrame(loop);
   }
