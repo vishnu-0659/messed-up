@@ -134,13 +134,35 @@
           <span><kbd>R</kbd> book</span>
         </div>
 
-        <!-- TITLE SCREEN -->
+        <!-- TITLE SCREEN (Step 1: Low-poly Ramen Hero + PLAY) -->
         <section id="title-overlay" class="overlay title-overlay">
-          <div class="title-card">
-            <img src="/favicon.svg" alt="MESSED UP" class="title-logo" width="58" height="58" />
+          <div class="title-card hero-card">
             <div class="eyebrow">WING B &bull; 11:47 PM &bull; ₹100 LEFT</div>
+            <div class="hero-art-wrap">
+              <canvas id="title-art-canvas" width="420" height="260" aria-label="Steaming low-poly ramen animation"></canvas>
+            </div>
             <h1 class="game-title">MESSED <span>UP</span></h1>
             <p class="subtitle">Raid the fridge. Don't wake Arjun. Cook whatever's left.</p>
+
+            <div class="hero-actions">
+              <button id="btn-hero-play" class="play-btn">PLAY</button>
+              <button id="btn-title-cookbook" class="ghost-btn">Recipe Book (<span id="title-cook-count">0</span>)</button>
+            </div>
+
+            <div class="hero-meta">
+              <span class="provider-note" id="server-status">kitchen ready</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- MODE SELECT SCREEN (Step 2: after clicking PLAY) -->
+        <section id="mode-overlay" class="overlay title-overlay hidden">
+          <div class="title-card">
+            <div class="mode-header-row">
+              <button id="btn-mode-back" class="ghost-btn">&larr; Back</button>
+              <span class="eyebrow" style="margin:0;">PICK YOUR NIGHT</span>
+              <span style="width:68px;"></span>
+            </div>
 
             <div class="mode-grid">
               <button class="mode-card" data-mode="broke">
@@ -172,11 +194,6 @@
                 <p>150 seconds before lights out. Cook the highest-scoring plates.</p>
                 <div class="mode-best" id="best-rush">BEST —</div>
               </button>
-            </div>
-
-            <div class="title-footer">
-              <button id="btn-title-cookbook" class="ghost-btn">Recipe Book (<span id="title-cook-count">0</span>)</button>
-              <span class="provider-note" id="server-status">kitchen ready</span>
             </div>
           </div>
         </section>
@@ -267,6 +284,7 @@
   </div>
 
   <script src="/audio.js"></script>
+  <script src="/title-art.js"></script>
   <script src="/game.js"></script>
   <script src="/app.js"></script>
 </body>

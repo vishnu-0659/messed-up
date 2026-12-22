@@ -341,7 +341,9 @@
 
     state = createFreshState(mode, dailySeed);
     $("title-overlay").classList.add("hidden");
+    $("mode-overlay").classList.add("hidden");
     $("gameover-overlay").classList.add("hidden");
+    window.TitleArt?.stop();
     $("hud").classList.remove("hidden");
     $("dock").classList.remove("hidden");
     $("rail-left").classList.remove("hidden");
@@ -1059,8 +1061,10 @@
     $("rail-right").classList.add("hidden");
     $("controls-hint").classList.add("hidden");
     $("interact-btn").classList.add("hidden");
+    $("mode-overlay").classList.add("hidden");
     $("title-overlay").classList.remove("hidden");
     window.HostelWorld.setFrozen(true);
+    window.TitleArt?.start();
     updateTitleMeta();
   }
 
@@ -1068,6 +1072,20 @@
 
   window.addEventListener("DOMContentLoaded", async () => {
     updateTitleMeta();
+    window.TitleArt?.init($("title-art-canvas"));
+
+    $("btn-hero-play").addEventListener("click", () => {
+      window.SoundFX.click();
+      $("title-overlay").classList.add("hidden");
+      $("mode-overlay").classList.remove("hidden");
+      window.TitleArt?.stop();
+    });
+    $("btn-mode-back").addEventListener("click", () => {
+      window.SoundFX.click();
+      $("mode-overlay").classList.add("hidden");
+      $("title-overlay").classList.remove("hidden");
+      window.TitleArt?.start();
+    });
 
     window.HostelWorld.init($("game-canvas"), {
       onInteract: handleInteract,
