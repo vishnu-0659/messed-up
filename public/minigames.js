@@ -1,13 +1,13 @@
 /* MESSED UP — Tactile 8–12s Micro-Games for Roommate Favors & Mess Chores */
 window.MiniGames = (() => {
   // -------------------------------------------------------------------------
-  // 1. ARJUN — Dumbbell Re-Rack / Bench-Spot Tap Challenge (5 quick reps)
+  // 1. ARJUN — Bench-Spot Lift Challenge (Lift the DROPPING red side back up!)
   // -------------------------------------------------------------------------
   function playGymSpot(container, name, onDone) {
     let reps = 0;
     const goal = 5;
-    let bar = 0; // -1..1 tilt
-    let targetSide = Math.random() < 0.5 ? -1 : 1; // which side is slipping!
+    let barTilt = 0; // negative = LEFT drops down, positive = RIGHT drops down
+    let droppingSide = Math.random() < 0.5 ? -1 : 1;
     let raf = null;
     let active = true;
     let mistakes = 0;
@@ -19,26 +19,34 @@ window.MiniGames = (() => {
           <strong>SPOT ${name.toUpperCase()}!</strong>
           <span class="mg-badge" id="mg-rep">0/${goal} REPS</span>
         </div>
-        <div class="mg-hint">Bar is slipping — tap the glowing side (<kbd>A</kbd> / <kbd>D</kbd> or click) to level it!</div>
+        <div class="mg-hint">One side drops red — tap <strong>LIFT</strong> on that side (<kbd>A</kbd> / <kbd>D</kbd>) to push it level!</div>
         <div class="gym-track">
-          <div class="gym-bar" id="gym-bar"></div>
           <div class="gym-center"></div>
+          <div class="gym-bar" id="gym-bar">
+            <span class="gym-plate left" id="plate-l"></span>
+            <span class="gym-plate right" id="plate-r"></span>
+          </div>
         </div>
         <div class="gym-btns">
-          <button type="button" class="primary-btn mg-side" id="gym-left">&larr; PUSH LEFT</button>
-          <button type="button" class="primary-btn mg-side" id="gym-right">PUSH RIGHT &rarr;</button>
+          <button type="button" class="primary-btn mg-side" id="gym-left">&uarr; LIFT LEFT (A)</button>
+          <button type="button" class="primary-btn mg-side" id="gym-right">&uarr; LIFT RIGHT (D)</button>
         </div>
       </div>
     `;
 
     const leftBtn = container.querySelector("#gym-left");
     const rightBtn = container.querySelector("#gym-right");
+    const plateL = container.querySelector("#plate-l");
+    const plateR = container.querySelector("#plate-r");
     const barEl = container.querySelector("#gym-bar");
     const repEl = container.querySelector("#mg-rep");
 
     function updateLights() {
-      leftBtn.classList.toggle("mg-hot", targetSide < 0);
-      rightBtn.classList.toggle("mg-hot", targetSide > 0);
+      const leftDrop = droppingSide < 0;
+      leftBtn.classList.toggle("mg-hot", leftDrop);
+      rightBtn.classList.toggle("mg-hot", !leftDrop);
+      plateL.classList.toggle("dropping", leftDrop);
+      plateR.classList.toggle("dropping", !leftDrop);
     }
     updateLights();
 
@@ -48,12 +56,12 @@ window.MiniGames = (() => {
       window.removeEventListener("keydown", onKey);
     }
 
-    function push(side) {
+    function lift(side) {
       if (!active) return;
-      if (side === targetSide) {
+      if (side === droppingSide) {
         reps += 1;
         window.SoundFX.pickup();
-        bar = 0;
+        barTilt = 0;
         repEl.textContent = `${reps}/${goal} REPS`;
         if (reps >= goal) {
           cleanup();
@@ -63,102 +71,108 @@ window.MiniGames = (() => {
           onDone({ bonus, mistakes, label: bonus ? "PR Spotted! Perfect Form!" : "Solid spot!" });
           return;
         }
-        targetSide = Math.random() < 0.5 ? -1 : 1;
+        droppingSide = Math.random() < 0.5 ? -1 : 1;
         updateLights();
       } else {
         mistakes += 1;
         window.SoundFX.cookBad();
-        bar = Math.max(-1, Math.min(1, bar + side * 0.45));
+        barTilt = droppingSide * 1.0; // tilts even further down!
       }
     }
 
     const onKey = (e) => {
       if (!active) return;
-      if (e.code === "KeyA" || e.code === "ArrowLeft") push(-1);
-      if (e.code === "KeyD" || e.code === "ArrowRight") push(1);
+      if (e.code === "KeyA" || e.code === "ArrowLeft") lift(-1);
+      if (e.code === "KeyD" || e.code === "ArrowRight") lift(1);
     };
     window.addEventListener("keydown", onKey);
-    leftBtn.addEventListener("click", () => push(-1));
-    rightBtn.addEventListener("click", () => push(1));
+    leftBtn.addEventListener("click", () => lift(-1));
+    rightBtn.addEventListener("click", () => lift(1));
 
     let prev = performance.now();
     const loop = (now) => {
       if (!active || !container.isConnected) { cleanup(); return; }
       const dt = Math.min(0.05, (now - prev) / 1000);
       prev = now;
-      bar = Math.max(-1, Math.min(1, bar + targetSide * dt * 0.85));
-      barEl.style.transform = `translateX(${bar * 42}%) rotate(${bar * 11}deg)`;
+      barTilt = Math.max(-1, Math.min(1, barTilt + droppingSide * dt * 0.9));
+      // CSS rotate(+deg) dips RIGHT side DOWN; rotate(-deg) dips LEFT side DOWN!
+      barEl.style.transform = `rotate(${barTilt * 14}deg)`;
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
   }
 
   // -------------------------------------------------------------------------
-  // 2. KABIR — "Center the Div" 3-Step Live CSS Bug Fix
+  // 2. KABIR — Squash 5 Bugs in His Terminal Before Deploy!
   // -------------------------------------------------------------------------
   function playCssFix(container, name, onDone) {
-    const steps = [
-      {
-        bug: "display: block;",
-        options: ["display: flex;", "display: vanish;", "display: pray;"],
-        answer: 0,
-        applyClass: "step-1",
-      },
-      {
-        bug: "justify-content: left;",
-        options: ["justify-content: vibe;", "justify-content: center;", "justify-content: stretch;"],
-        answer: 1,
-        applyClass: "step-2",
-      },
-      {
-        bug: "align-items: baseline;",
-        options: ["align-items: yolo;", "align-items: floor;", "align-items: center;"],
-        answer: 2,
-        applyClass: "step-3",
-      },
+    const codeLines = [
+      "const chai = boilWater();",
+      "await deploy('wing-b-app');",
+      "return maggi.masala();",
+      "if (deadline) panic();",
     ];
-    let idx = 0;
-    let mistakes = 0;
+    let squashed = 0;
+    const goal = 5;
+    let bugLine = Math.floor(Math.random() * codeLines.length);
+    let bugX = 52;
+    let done = false;
+    let timer = null;
+    const started = performance.now();
 
     function render() {
-      const s = steps[idx];
       container.innerHTML = `
         <div class="mg-wrap">
           <div class="mg-head">
-            <strong>FIX ${name.toUpperCase()}'S CSS</strong>
-            <span class="mg-badge">BUG ${idx + 1}/3</span>
+            <strong>DEBUG ${name.toUpperCase()}'S CODE!</strong>
+            <span class="mg-badge" id="bug-cnt">${squashed}/${goal} FIXED</span>
           </div>
-          <div class="css-preview" id="css-prev">
-            <div class="css-target">CENTER</div>
-            <div class="css-div ${idx > 0 ? "s1" : ""} ${idx > 1 ? "s2" : ""}">div</div>
-          </div>
-          <div class="css-bug-line">Broken: <code>${s.bug}</code></div>
-          <div class="css-opts">
-            ${s.options.map((opt, i) => `<button type="button" class="ghost-btn css-opt" data-i="${i}"><code>${opt}</code></button>`).join("")}
+          <div class="mg-hint">Tap the red <strong>BUG</strong> popping up inside his terminal!</div>
+          <div class="term-box" id="term-box">
+            ${codeLines.map((line, i) => `
+              <div class="term-line ${i === bugLine ? "broken" : "ok"}">
+                <span class="ln">${i + 1}</span>
+                <code>${line}</code>
+              </div>
+            `).join("")}
+            <button type="button" class="bug-btn" id="bug-btn" style="top:${bugLine * 25 + 6}%;left:${bugX}%;">BUG</button>
           </div>
         </div>
       `;
-      container.querySelectorAll(".css-opt").forEach((b) => {
-        b.addEventListener("click", () => {
-          const pick = Number(b.dataset.i);
-          if (pick === s.answer) {
-            window.SoundFX.pickup();
-            idx += 1;
-            if (idx >= steps.length) {
-              const bonus = mistakes === 0;
-              window.SoundFX.cookGood();
-              onDone({ bonus, mistakes, label: bonus ? "Zero errors — ship it!" : "Bug fixed, PR merged!" });
-            } else {
-              render();
-            }
-          } else {
-            mistakes += 1;
-            window.SoundFX.cookBad();
-            b.classList.add("mg-wrong");
-          }
-        });
+
+      const bugBtn = container.querySelector("#bug-btn");
+      bugBtn?.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        if (done) return;
+        squashed += 1;
+        window.SoundFX.pickup();
+        if (squashed >= goal) {
+          done = true;
+          clearInterval(timer);
+          const sec = (performance.now() - started) / 1000;
+          const bonus = sec < 8;
+          window.SoundFX.cookGood();
+          container.innerHTML = `
+            <div class="mg-wrap" style="text-align:center;padding:16px;">
+              <strong style="font-family:'Silkscreen',monospace;color:#4ad6a8;font-size:13px;">ALL TESTS PASSING!</strong>
+            </div>
+          `;
+          setTimeout(() => onDone({ bonus, mistakes: 0, label: bonus ? "Zero bugs — shipped fast!" : "PR merged!" }), 260);
+          return;
+        }
+        bugLine = (bugLine + 1 + Math.floor(Math.random() * 2)) % codeLines.length;
+        bugX = 18 + Math.floor(Math.random() * 62);
+        render();
       });
     }
+
+    timer = setInterval(() => {
+      if (done || !container.isConnected) { clearInterval(timer); return; }
+      bugLine = Math.floor(Math.random() * codeLines.length);
+      bugX = 18 + Math.floor(Math.random() * 62);
+      render();
+    }, 1800);
+
     render();
   }
 
@@ -166,7 +180,7 @@ window.MiniGames = (() => {
   // 3. MESS AUNTY — Scrub 4 Greasy Steel Trays Spotless!
   // -------------------------------------------------------------------------
   function playTrayScrub(container, name, onDone) {
-    const clean = [0, 0, 0, 0]; // 0..100 each
+    const clean = [0, 0, 0, 0];
     let scrubbing = false;
     let done = false;
 

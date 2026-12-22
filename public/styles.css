@@ -1531,13 +1531,64 @@ button, a, select, input {
   background: var(--mint);
 }
 .gym-bar {
-  width: 58%;
+  position: relative;
+  width: 62%;
   height: 10px;
   border-radius: 4px;
   background: var(--paper);
   border: 2px solid var(--ink);
   transition: transform 0.08s linear;
 }
+.gym-plate {
+  position: absolute;
+  top: -10px;
+  width: 14px;
+  height: 26px;
+  border-radius: 3px;
+  background: #64748b;
+  border: 2px solid var(--ink);
+}
+.gym-plate.left { left: -6px; }
+.gym-plate.right { right: -6px; }
+.gym-plate.dropping { background: var(--chili); box-shadow: 0 0 10px rgba(255, 89, 94, 0.8); }
+
+.term-box {
+  position: relative;
+  border-radius: 8px;
+  background: #0d111a;
+  border: 2px solid var(--line);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.term-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 11px;
+  color: #a7f3d0;
+}
+.term-line.broken { background: rgba(255, 89, 94, 0.22); color: #fecdd3; }
+.term-line .ln { opacity: 0.45; min-width: 12px; }
+.bug-btn {
+  position: absolute;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--chili);
+  color: #fff;
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 #0a070e;
+  font-family: "Silkscreen", monospace;
+  font-size: 9px;
+  cursor: pointer;
+  z-index: 4;
+  animation: blink 0.45s infinite;
+}
+.bug-btn:hover { background: #ff777b; transform: scale(1.08); }
 .gym-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .mg-side { background: #352c45; color: var(--text); }
 .mg-side.mg-hot { background: var(--maggi); color: var(--paper-ink); animation: blink 0.45s infinite; }

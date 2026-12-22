@@ -1172,7 +1172,7 @@
       </div>
       <div class="item-grid">
         <button class="item-btn" id="btn-desk-debug" ${state.kabirDeskDone ? "disabled" : ""}>
-          <div class="item-main"><span class="item-emoji">🐛</span><div><div class="item-name">Fix CSS Bug</div><div class="item-meta">Quick bounty (-10 ENG)</div></div></div>
+          <div class="item-main"><span class="item-emoji">🐛</span><div><div class="item-name">Squash 5 Bugs</div><div class="item-meta">Debug mini-game (-8 ENG)</div></div></div>
           <span class="item-badge free">+₹25 / +10T</span>
         </button>
         <button class="item-btn risky" id="btn-desk-raid" ${state.kabirDeskDone ? "disabled" : ""}>
