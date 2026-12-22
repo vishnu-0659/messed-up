@@ -430,9 +430,9 @@ def _fallback_npc(req: NPCRequest) -> dict[str, Any]:
 
     if req.action == "borrow" and want:
         w_name = ING_BY_ID[want]["name"]
-        if req.trust >= 58:
+        if req.trust >= 50:
             return {
-                "reply": f"Alright, take the {w_name} — you owe me one when your pocket money hits.",
+                "reply": f"Fine, take the {w_name} — pay me ₹20 or swap 1 item back before next night!",
                 "trust_delta": -8,
                 "give_item": want,
                 "take_item": None,
@@ -672,6 +672,7 @@ async def interact_npc(req: NPCRequest) -> dict[str, Any]:
     system = (
         f"You roleplay {personas[req.npc_id]} in the hostel survival game MESSED UP. "
         "Remember your past history with the player and react naturally in 1 punchy sentence (<= 135 chars). "
+        "For action 'borrow': refuse if trust < 50; if lending, firmly remind them they owe ₹20 or 1 item back before next night. "
         "Decide fairly whether to trade, lend, refuse, or scold. Return strict JSON only."
     )
     user = (

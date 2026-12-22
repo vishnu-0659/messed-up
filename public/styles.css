@@ -450,6 +450,36 @@ kbd {
   font-weight: 700;
 }
 .npc-mini-top strong { font-family: "IBM Plex Mono", monospace; font-size: 10.5px; color: var(--maggi); }
+.iou-pill {
+  font-style: normal;
+  font-family: "Silkscreen", monospace;
+  font-size: 7.5px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--chili);
+  color: #fff;
+  border: 1.5px solid var(--ink);
+  margin-left: 3px;
+  vertical-align: middle;
+}
+.iou-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  background: #3d1d26;
+  border: 2px solid var(--chili);
+  box-shadow: var(--shadow-hard-sm);
+}
+.iou-text { display: flex; flex-direction: column; gap: 1px; font-size: 11px; }
+.iou-text strong { font-family: "Silkscreen", monospace; font-size: 10px; color: #fecdd3; }
+.iou-text span { color: #fda4af; font-size: 10.5px; }
+.iou-btns { display: flex; gap: 6px; }
+.iou-btn { padding: 6px 10px; font-size: 10px; }
 
 .rail-actions {
   display: grid;

@@ -155,9 +155,9 @@
       caught: 0,
       nappedToday: false,
       npcs: {
-        arjun: { name: names.arjun, emoji: "🏋️", role: "Gym Bro", trust: 55, stock: ["eggs", "oats", "banana"], memory: ["Roommate since Sem 1"] },
-        kabir: { name: names.kabir, emoji: "💻", role: "Nocturnal Coder", trust: 55, stock: ["maggi", "coffee", "cheese"], memory: ["Always debugging past 2 AM"] },
-        aunty: { name: names.aunty, emoji: "🍲", role: "Mess Manager", trust: 60, stock: ["roti", "leftover_rice", "pickle"], memory: ["Knows every sneaky kid in Wing B"] },
+        arjun: { name: names.arjun, emoji: "🏋️", role: "Gym Bro", trust: 55, stock: ["eggs", "oats", "banana"], memory: ["Roommate since Sem 1"], owed: 0, owedDay: null, owedItems: [] },
+        kabir: { name: names.kabir, emoji: "💻", role: "Nocturnal Coder", trust: 55, stock: ["maggi", "coffee", "cheese"], memory: ["Always debugging past 2 AM"], owed: 0, owedDay: null, owedItems: [] },
+        aunty: { name: names.aunty, emoji: "🍲", role: "Mess Manager", trust: 60, stock: ["roti", "leftover_rice", "pickle"], memory: ["Knows every sneaky kid in Wing B"], owed: 0, owedDay: null, owedItems: [] },
       },
       caughtCooldown: 0,
     };
@@ -241,11 +241,11 @@
     $("rail-objective").textContent = $("objective-text").textContent;
     $("rail-cook-count").textContent = save.recipes.length;
 
-    // Roommate trust mini-bars (live custom names!)
+    // Roommate trust mini-bars (live custom names + unpaid IOU badge!)
     const aNameEl = $("rail-npc-arjun")?.querySelector(".npc-mini-top span");
     const kNameEl = $("rail-npc-kabir")?.querySelector(".npc-mini-top span");
-    if (aNameEl) aNameEl.textContent = state.npcs.arjun.name;
-    if (kNameEl) kNameEl.textContent = state.npcs.kabir.name;
+    if (aNameEl) aNameEl.innerHTML = `${state.npcs.arjun.name}${state.npcs.arjun.owed ? ` <em class="iou-pill">OWE ₹${state.npcs.arjun.owed * 20}</em>` : ""}`;
+    if (kNameEl) kNameEl.innerHTML = `${state.npcs.kabir.name}${state.npcs.kabir.owed ? ` <em class="iou-pill">OWE ₹${state.npcs.kabir.owed * 20}</em>` : ""}`;
     $("rail-trust-arjun").textContent = `${state.npcs.arjun.trust}%`;
     $("rail-bar-arjun").style.width = `${state.npcs.arjun.trust}%`;
     $("rail-trust-kabir").textContent = `${state.npcs.kabir.trust}%`;
@@ -397,9 +397,26 @@
       state.npcs.arjun.trust = Math.min(100, state.npcs.arjun.trust + Math.floor(ev.trust / 2));
     }
     state.score += 120;
-    window.SoundFX.cookGood();
-    toast(`Night ${state.day}: ${ev.msg} (+120 PT)`, "good");
+    // Check unpaid IOUs from the previous night!
+    const ghosted = [];
+    Object.values(state.npcs).forEach((n) => {
+      if ((n.owed || 0) > 0 && n.owedDay !== null && n.owedDay < state.day) {
+        n.trust = Math.max(0, n.trust - 15);
+        state.dignity = Math.max(0, state.dignity - 8);
+        n.memory.push(`Ghosted my borrow Day ${state.day - 1}!`);
+        n.owedDay = state.day;
+        ghosted.push(n.name);
+      }
+    });
+    if (ghosted.length) {
+      window.SoundFX.caught();
+      toast(`Night ${state.day}: GHOSTED ${ghosted.join(" & ")}! (-15 Trust, -8 Rep each — repay ₹20 or 1 item!)`, "bad");
+    } else {
+      window.SoundFX.cookGood();
+      toast(`Night ${state.day}: ${ev.msg} (+120 PT)`, "good");
+    }
     updateHUD();
+    checkEndConditions();
   }
 
   function startTimer() {
@@ -1043,6 +1060,20 @@
         ? state.inventory.map((it) => `<option value="${it.id}">${ING[it.id].emoji} ${ING[it.id].name}</option>`).join("")
         : `<option value="">(You have no items)</option>`;
 
+      const owedCount = npc.owed || 0;
+      const owedBarHtml = owedCount > 0 ? `
+        <div class="iou-bar">
+          <div class="iou-text">
+            <strong>OWES ₹${owedCount * 20}</strong>
+            <span>or ${owedCount} item${owedCount > 1 ? "s" : ""} &bull; pay before next night!</span>
+          </div>
+          <div class="iou-btns">
+            <button class="primary-btn iou-btn" id="btn-iou-cash" ${state.budget < 20 || busy ? "disabled" : ""}>Pay ₹20</button>
+            <button class="ghost-btn iou-btn" id="btn-iou-item" ${!state.inventory.length || busy ? "disabled" : ""}>Return Item</button>
+          </div>
+        </div>
+      ` : "";
+
       ui.innerHTML = `
         <div class="npc-trust-row">
           <span>TRUST</span>
@@ -1051,14 +1082,15 @@
         </div>
         <div class="memory-tags">${memHtml}</div>
         <div class="npc-bubble">${busy ? `<span class="spinner"></span>${npc.name} is thinking...` : `"${lastReply}"`}</div>
+        ${owedBarHtml}
         <div class="npc-controls">
           <div class="npc-select-row">
             <select id="npc-want" title="What you want from them">${stockOpts}</select>
-            <select id="npc-offer" title="What you offer to trade">${invOpts}</select>
+            <select id="npc-offer" title="What you offer to trade or return">${invOpts}</select>
           </div>
           <div class="npc-actions">
             <button class="primary-btn" data-act="trade" ${!npc.stock.length || !state.inventory.length || busy ? "disabled" : ""}>Swap Item</button>
-            <button class="ghost-btn" data-act="borrow" ${!npc.stock.length || busy ? "disabled" : ""}>Borrow</button>
+            <button class="ghost-btn" data-act="borrow" ${!npc.stock.length || owedCount > 0 || busy ? "disabled" : ""} title="${owedCount > 0 ? "Pay back your IOU first!" : "Borrow now — pay ₹20 or 1 item before next night"}">${owedCount > 0 ? `Owes ${owedCount}` : "Borrow"}</button>
             <button class="ghost-btn" data-act="bluff" ${!npc.stock.length || busy ? "disabled" : ""}>Bluff</button>
             <button class="ghost-btn" data-act="apologize" ${busy ? "disabled" : ""}>Apologize</button>
             <button class="ghost-btn" id="npc-favor" ${state.favorsDone[npcId] || busy ? "disabled" : ""} title="Rebuild trust + earn cash even when broke">${state.favorsDone[npcId] ? "Favor Done" : "Do Favor (+₹,+Trust)"}</button>
@@ -1116,7 +1148,19 @@
           if (sIdx >= 0) npc.stock.splice(sIdx, 1);
           state.inventory.push({ id: data.give_item, stolen: false });
           window.SoundFX.pickup();
-          toast(`Got ${ING[data.give_item].name} from ${npc.name}!`, "good");
+          const isBorrow = data.outcome === "borrowed" || (action === "borrow" && !data.take_item && (data.cash_delta || 0) === 0);
+          if (isBorrow) {
+            npc.owed = (npc.owed || 0) + 1;
+            npc.owedDay = state.day;
+            npc.owedItems = npc.owedItems || [];
+            npc.owedItems.push(ING[data.give_item].name);
+            if (!/owe|pay|return|tomorrow|next night|repay|₹/i.test(lastReply)) {
+              lastReply = `${lastReply} — Pay ₹20 or return 1 item before next night!`;
+            }
+            toast(`Borrowed ${ING[data.give_item].name} — owe ${npc.name} ₹20 or 1 item by next night!`, "bad");
+          } else {
+            toast(`Got ${ING[data.give_item].name} from ${npc.name}!`, "good");
+          }
         }
         // Trigger live 3D emotional reaction!
         const moodMap = {
@@ -1142,6 +1186,39 @@
 
       ui.querySelectorAll("[data-act]").forEach((b) => {
         b.addEventListener("click", () => sendAction(b.dataset.act));
+      });
+      $("btn-iou-cash")?.addEventListener("click", () => {
+        if ((npc.owed || 0) <= 0 || state.budget < 20) return;
+        npc.owed -= 1;
+        npc.owedItems?.shift();
+        if (npc.owed <= 0) npc.owedDay = null;
+        npc.trust = Math.min(100, npc.trust + 12);
+        npc.memory.push(`Paid back ₹20 Day ${state.day}`);
+        lastReply = `Respect! Glad you actually paid me back. We're square.`;
+        npc3d?.setMood("happy", npc.trust);
+        window.SoundFX.cash();
+        applyStats({ budget: -20, dignity: 5, score: 20 });
+        toast(`Paid ${npc.name} ₹20 — debt cleared! (+12 Trust, +5 Rep)`, "good");
+        renderNpcModal(false);
+      });
+      $("btn-iou-item")?.addEventListener("click", () => {
+        if ((npc.owed || 0) <= 0 || !state.inventory.length) return;
+        const retId = $("npc-offer")?.value || state.inventory[0]?.id;
+        const idx = state.inventory.findIndex((i) => i.id === retId);
+        if (idx < 0) return;
+        const [given] = state.inventory.splice(idx, 1);
+        const givenName = ING[given.id]?.name || given.id;
+        npc.owed -= 1;
+        npc.owedItems?.shift();
+        if (npc.owed <= 0) npc.owedDay = null;
+        npc.trust = Math.min(100, npc.trust + 14);
+        npc.memory.push(`Returned ${givenName} Day ${state.day}`);
+        lastReply = `Fair swap for what I lent you. Respect for keeping your word!`;
+        npc3d?.setMood("happy", npc.trust);
+        window.SoundFX.pickup();
+        applyStats({ dignity: 6, score: 25 });
+        toast(`Returned ${givenName} to ${npc.name} — debt cleared! (+14 Trust, +6 Rep)`, "good");
+        renderNpcModal(false);
       });
       $("npc-favor")?.addEventListener("click", () => {
         if (state.favorsDone[npcId]) return;
