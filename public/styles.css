@@ -697,23 +697,36 @@ button, a, select, input {
 }
 
 .rename-wrap {
-  margin-top: 6px;
-  padding-top: 10px;
+  margin-top: 10px;
+  padding-top: 12px;
   border-top: 2px dashed var(--line);
   text-align: center;
 }
 .rename-toggle {
-  background: transparent;
-  color: var(--muted);
-  border: 1.5px dashed var(--line);
-  border-radius: 6px;
-  padding: 5px 12px;
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #352c45;
+  color: var(--text);
+  border: 2px solid var(--ink);
+  box-shadow: var(--shadow-hard-sm);
+  border-radius: 8px;
+  padding: 7px 15px;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
+  transition: transform 0.1s ease, background 0.12s ease, color 0.12s ease;
 }
-.rename-toggle:hover { color: var(--maggi); border-color: var(--maggi); }
+.rename-toggle:hover {
+  background: var(--maggi);
+  color: var(--paper-ink);
+  transform: translate(-1px, -1px);
+}
+.rename-toggle:active {
+  transform: translate(1px, 1px);
+  box-shadow: none;
+}
 .rename-panel {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
