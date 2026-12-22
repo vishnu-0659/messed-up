@@ -26,8 +26,8 @@ load_dotenv()
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b").strip()
-GROQ_FALLBACK_MODEL = os.getenv("GROQ_FALLBACK_MODEL", "qwen/qwen3.8-27b").strip()
+GROQ_MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b").strip()
+GROQ_FALLBACK_MODEL = os.getenv("GROQ_FALLBACK_MODEL", "openai/gpt-oss-20b").strip()
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip()
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -582,7 +582,7 @@ async def daily_seed(req: DailySeedRequest) -> dict[str, Any]:
         "- fridge_items (array of exactly 4 allowed IDs)\n"
         "- price_surge_item (1 allowed ID)"
     )
-    data, provider = await call_llm_json(system, user, prefer="gemini", temperature=0.7)
+    data, provider = await call_llm_json(system, user, prefer="groq", temperature=0.7)
     if not data:
         return fallback
 
