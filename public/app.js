@@ -1,0 +1,1032 @@
+/* MESSED UP — Main Game Loop, Modes, Cooking Minigame, AI NPCs & Meta-Progression */
+(() => {
+  const INGREDIENTS = [
+    { id: "maggi", name: "Maggi Noodles", emoji: "🍜", tag: "carb", price: 15 },
+    { id: "eggs", name: "2 Eggs", emoji: "🥚", tag: "protein", price: 18 },
+    { id: "bread", name: "Stale Bread", emoji: "🍞", tag: "carb", price: 12 },
+    { id: "cheese", name: "Cheese Slice", emoji: "🧀", tag: "dairy", price: 20 },
+    { id: "curd", name: "Cold Curd", emoji: "🥣", tag: "dairy", price: 18 },
+    { id: "onion", name: "Half Onion", emoji: "🧅", tag: "veg", price: 8 },
+    { id: "tomato", name: "Squished Tomato", emoji: "🍅", tag: "veg", price: 10 },
+    { id: "butter", name: "Amul Butter", emoji: "🧈", tag: "fat", price: 16 },
+    { id: "pickle", name: "Mango Pickle", emoji: "🫙", tag: "spice", price: 10 },
+    { id: "oats", name: "Protein Oats", emoji: "🌾", tag: "protein", price: 22 },
+    { id: "coffee", name: "Black Coffee", emoji: "☕", tag: "boost", price: 12 },
+    { id: "chilli", name: "Green Chilli", emoji: "🌶️", tag: "spice", price: 5 },
+    { id: "milk", name: "Tetra Milk", emoji: "🥛", tag: "dairy", price: 20 },
+    { id: "banana", name: "Spotted Banana", emoji: "🍌", tag: "sweet", price: 8 },
+    { id: "peanut_butter", name: "Peanut Butter", emoji: "🥜", tag: "protein", price: 25 },
+    { id: "leftover_rice", name: "Mess Rice", emoji: "🍚", tag: "carb", price: 10 },
+    { id: "roti", name: "Cold Roti", emoji: "🫓", tag: "carb", price: 8 },
+    { id: "potato", name: "Lonely Potato", emoji: "🥔", tag: "veg", price: 10 },
+    { id: "biscuits", name: "Parle-G Pack", emoji: "🍪", tag: "sweet", price: 10 },
+    { id: "chips", name: "Masala Chips", emoji: "🍟", tag: "chaos", price: 15 },
+  ];
+  const ING = Object.fromEntries(INGREDIENTS.map((i) => [i.id, i]));
+
+  const STORE_KEY = "messed_up_save_v1";
+  const loadSave = () => {
+    try {
+      return JSON.parse(localStorage.getItem(STORE_KEY)) || {
+        recipes: [], best: { broke: 0, rush: 0, daily: 0 }, streak: 0, lastDaily: "",
+      };
+    } catch {
+      return { recipes: [], best: { broke: 0, rush: 0, daily: 0 }, streak: 0, lastDaily: "" };
+    }
+  };
+  const writeSave = (s) => {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch {}
+  };
+  let save = loadSave();
+
+  const $ = (id) => document.getElementById(id);
+
+  let state = null;
+  let timerHandle = null;
+  let heatRaf = null;
+  let modalOpen = false;
+  let toastTimer = null;
+
+  function todayIST() {
+    const now = new Date();
+    const ist = new Date(now.getTime() + (330 + now.getTimezoneOffset()) * 60000);
+    return ist.toISOString().slice(0, 10);
+  }
+
+  function formatClock(secLeft, mode, day) {
+    if (mode === "rush") {
+      const m = Math.floor(secLeft / 60);
+      const s = Math.floor(secLeft % 60);
+      return `${m}:${String(s).padStart(2, "0")}`;
+    }
+    // Night spans 11:00 PM -> 2:00 AM over 90 real seconds
+    const progress = Math.max(0, Math.min(1, 1 - secLeft / 90));
+    const totalMin = Math.floor(progress * 180);
+    const hr = (23 + Math.floor(totalMin / 60)) % 24;
+    const min = totalMin % 60;
+    const ampm = hr >= 12 ? "PM" : "AM";
+    const h12 = hr % 12 === 0 ? 12 : hr % 12;
+    return `${h12}:${String(min).padStart(2, "0")} ${ampm}`;
+  }
+
+  function toast(msg, kind = "") {
+    const el = $("toast");
+    el.textContent = msg;
+    el.className = `toast ${kind}`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add("hidden"), 3200);
+  }
+
+  function setAiBadge(provider) {
+    const el = $("ai-badge");
+    if (!provider) return;
+    if (provider.startsWith("groq")) el.textContent = `⚡ AI: Groq live`;
+    else if (provider.startsWith("gemini")) el.textContent = `✨ AI: Gemini live`;
+    else el.textContent = `🤖 AI: Local Chef`;
+  }
+
+  function pickRandom(arr, n, exclude = []) {
+    const pool = arr.filter((x) => !exclude.includes(x));
+    const out = [];
+    while (out.length < n && pool.length) {
+      const idx = Math.floor(Math.random() * pool.length);
+      out.push(pool.splice(idx, 1)[0]);
+    }
+    return out;
+  }
+
+  function createFreshState(mode, dailySeed = null) {
+    const allIds = INGREDIENTS.map((i) => i.id);
+    const starter = dailySeed ? [...dailySeed.starter_items] : pickRandom(["maggi", "bread", "onion", "tomato", "roti", "leftover_rice"], 3);
+    const fridgePool = dailySeed ? [...dailySeed.fridge_items] : pickRandom(allIds, 4, starter);
+    return {
+      mode,
+      active: true,
+      day: 1,
+      maxDays: mode === "broke" ? 3 : 1,
+      secLeft: mode === "rush" ? 150 : 90,
+      hunger: mode === "rush" ? 80 : 62,
+      energy: mode === "rush" ? 85 : 70,
+      dignity: 75,
+      budget: dailySeed ? dailySeed.budget : (mode === "rush" ? 120 : 100),
+      score: 0,
+      inventory: starter.map((id) => ({ id, stolen: false })),
+      fridge: fridgePool.map((id, idx) => ({
+        id,
+        owner: idx < 2 ? null : (idx === 2 ? "arjun" : "kabir"),
+        taken: false,
+      })),
+      messLeftovers: pickRandom(["roti", "leftover_rice", "pickle", "potato"], 2),
+      messTaken: false,
+      surgeItem: dailySeed ? dailySeed.price_surge_item : pickRandom(["eggs", "cheese", "maggi", "butter", "milk"], 1)[0],
+      dailyMeta: dailySeed,
+      cookedDishes: [],
+      thefts: 0,
+      caught: 0,
+      nappedToday: false,
+      npcs: {
+        arjun: { name: "Arjun", emoji: "🏋️", role: "Gym Bro", trust: 55, stock: ["eggs", "oats", "banana"], memory: ["Roommate since Sem 1"] },
+        kabir: { name: "Kabir", emoji: "💻", role: "Nocturnal Coder", trust: 55, stock: ["maggi", "coffee", "cheese"], memory: ["Always debugging past 2 AM"] },
+        aunty: { name: "Mess Aunty", emoji: "🍲", role: "Mess Manager", trust: 60, stock: ["roti", "leftover_rice", "pickle"], memory: ["Knows every sneaky kid in Wing B"] },
+      },
+      caughtCooldown: 0,
+    };
+  }
+
+  function updateTitleMeta() {
+    $("best-broke").textContent = save.best.broke ? `Best: ${save.best.broke} pts` : "Best: —";
+    $("best-rush").textContent = save.best.rush ? `Best: ${save.best.rush} pts` : "Best: —";
+    $("best-daily").textContent = `Streak: ${save.streak || 0} 🔥`;
+    $("title-cook-count").textContent = save.recipes.length;
+    $("cook-count").textContent = save.recipes.length;
+  }
+
+  function updateHUD() {
+    if (!state) return;
+    $("hud-mode").textContent = state.mode === "daily" ? "DAILY" : state.mode === "rush" ? "BLITZ" : "BROKE";
+    $("hud-day").textContent = state.mode === "rush" ? "POWER CUT" : `DAY ${state.day}/${state.maxDays}`;
+    $("hud-clock").textContent = formatClock(state.secLeft, state.mode, state.day);
+
+    const setBar = (id, numId, v) => {
+      const clamped = Math.max(0, Math.min(100, Math.round(v)));
+      const bar = $(id);
+      bar.style.width = `${clamped}%`;
+      bar.classList.toggle("low", clamped < 25);
+      $(numId).textContent = clamped;
+    };
+    setBar("bar-hunger", "val-hunger", state.hunger);
+    setBar("bar-energy", "val-energy", state.energy);
+    setBar("bar-dignity", "val-dignity", state.dignity);
+    $("val-budget").textContent = Math.max(0, Math.round(state.budget));
+    $("val-score").textContent = Math.round(state.score);
+    $("cook-count").textContent = save.recipes.length;
+
+    // Objective prompt
+    const obj = $("objective-text");
+    if (state.inventory.length < 3) {
+      obj.textContent = `Need ${3 - state.inventory.length} more item(s): check Fridge, Mess, Kirana, or Roommates!`;
+    } else if (state.hunger < 45) {
+      obj.textContent = "Hungry! Head to YOUR STOVE (bottom-left) & cook 3 items!";
+    } else {
+      obj.textContent = "Cook high-rated AI combos on your Stove to boost score!";
+    }
+
+    $("btn-next-day").classList.toggle("hidden", state.mode === "rush" || state.cookedDishes.length === 0 || state.day >= state.maxDays);
+
+    // Inventory strip
+    const strip = $("inventory-strip");
+    if (!state.inventory.length) {
+      strip.innerHTML = `<span class="inv-empty">Empty pockets — scavenge the corridor!</span>`;
+    } else {
+      strip.innerHTML = state.inventory.map((it) => {
+        const meta = ING[it.id] || { emoji: "❓", name: it.id };
+        return `<span class="inv-chip ${it.stolen ? "stolen" : ""}" title="${it.stolen ? "Stolen item!" : "Your item"}">${meta.emoji} ${meta.name}${it.stolen ? " ⚠️" : ""}</span>`;
+      }).join("");
+    }
+
+    window.HostelWorld.setNpcTrust("arjun", state.npcs.arjun.trust);
+    window.HostelWorld.setNpcTrust("kabir", state.npcs.kabir.trust);
+  }
+
+  function applyStats({ hunger = 0, energy = 0, dignity = 0, budget = 0, score = 0 }) {
+    state.hunger = Math.max(0, Math.min(100, state.hunger + hunger));
+    state.energy = Math.max(0, Math.min(100, state.energy + energy));
+    state.dignity = Math.max(0, Math.min(100, state.dignity + dignity));
+    state.budget = Math.max(0, state.budget + budget);
+    state.score = Math.max(0, state.score + score);
+
+    const pos = window.HostelWorld.getPlayerPos();
+    if (hunger > 0) window.HostelWorld.addFloater(`+${Math.round(hunger)} Hunger`, pos.x, pos.y - 44, "#fde68a");
+    if (budget < 0) window.HostelWorld.addFloater(`-₹${Math.abs(Math.round(budget))}`, pos.x + 28, pos.y - 26, "#fca5a5");
+    if (score > 0) window.HostelWorld.addFloater(`+${Math.round(score)} PTS`, pos.x - 24, pos.y - 58, "#6ee7b7");
+    updateHUD();
+    checkEndConditions();
+  }
+
+  function checkEndConditions() {
+    if (!state || !state.active) return;
+    if (state.hunger <= 0) return endRun(false, "You fainted waiting for Swiggy prices to drop.");
+    if (state.energy <= 0) return endRun(false, "You passed out face-down beside the induction stove.");
+    if (state.dignity <= 0) return endRun(false, "The whole wing voted to lock your room from outside.");
+  }
+
+  function advanceDay() {
+    if (!state || !state.active) return;
+    if (state.mode === "rush" || state.day >= state.maxDays) {
+      return endRun(true, state.mode === "rush" ? "Power cut hit! Final tally locked." : "Survived to Friday pocket money!");
+    }
+    state.day += 1;
+    state.secLeft = 90;
+    state.nappedToday = false;
+    state.messTaken = false;
+    const allIds = INGREDIENTS.map((i) => i.id);
+    state.fridge = pickRandom(allIds, 4).map((id, idx) => ({
+      id,
+      owner: idx < 2 ? null : (idx === 2 ? "arjun" : "kabir"),
+      taken: false,
+    }));
+    state.messLeftovers = pickRandom(["roti", "leftover_rice", "pickle", "potato"], 2);
+    state.surgeItem = pickRandom(["eggs", "cheese", "maggi", "butter", "milk"], 1)[0];
+    state.score += 120;
+    window.SoundFX.cookGood();
+    toast(`🌅 Night ${state.day} begins! Fresh fridge & +120 survival bonus.`, "good");
+    updateHUD();
+  }
+
+  function startTimer() {
+    clearInterval(timerHandle);
+    timerHandle = setInterval(() => {
+      if (!state || !state.active || modalOpen) return;
+      state.secLeft -= 0.5;
+      // Gentle survival drain
+      const drain = state.mode === "rush" ? 0.16 : 0.24;
+      state.hunger = Math.max(0, state.hunger - drain);
+      state.energy = Math.max(0, state.energy - drain * 0.72);
+      if (state.caughtCooldown > 0) state.caughtCooldown -= 0.5;
+      if (state.secLeft <= 0) {
+        advanceDay();
+        return;
+      }
+      updateHUD();
+      checkEndConditions();
+    }, 500);
+  }
+
+  async function startGame(mode) {
+    window.SoundFX.click();
+    let dailySeed = null;
+    if (mode === "daily") {
+      toast("✨ Generating today's AI Daily Fridge…");
+      try {
+        const res = await fetch("/api/daily-seed", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ date_str: todayIST() }),
+        });
+        if (res.ok) {
+          dailySeed = await res.json();
+          setAiBadge(dailySeed.provider);
+        }
+      } catch {}
+    }
+
+    state = createFreshState(mode, dailySeed);
+    $("title-overlay").classList.add("hidden");
+    $("gameover-overlay").classList.add("hidden");
+    $("hud").classList.remove("hidden");
+    $("dock").classList.remove("hidden");
+    $("controls-hint").classList.remove("hidden");
+    closeModal();
+    window.HostelWorld.resetPlayer();
+    window.HostelWorld.setFrozen(false);
+    updateHUD();
+    startTimer();
+
+    if (dailySeed) {
+      toast(`📅 ${dailySeed.title}: ${dailySeed.twist}`, "good");
+    } else if (mode === "rush") {
+      toast("⏱️ 150s till power cut! Cook the best AI dishes you can!");
+    } else {
+      toast(`💸 Night 1: Survive 3 nights on ₹100. Surge tonight: ${ING[state.surgeItem].name}!`);
+    }
+  }
+
+  function openModal(html) {
+    modalOpen = true;
+    window.HostelWorld.setFrozen(true);
+    $("modal-body").innerHTML = html;
+    $("modal-overlay").classList.remove("hidden");
+  }
+
+  function closeModal() {
+    modalOpen = false;
+    cancelAnimationFrame(heatRaf);
+    $("modal-overlay").classList.add("hidden");
+    $("interact-btn").blur();
+    if (state && state.active) window.HostelWorld.setFrozen(false);
+  }
+
+  // ---------------- Interactive Stations ----------------
+
+  function openFridge() {
+    window.SoundFX.fridge();
+    const watcher = window.HostelWorld.isNpcWatchingFridge();
+    const warn = watcher
+      ? `<div class="toast bad" style="position:static;transform:none;margin-bottom:10px;display:inline-block;">👀 ${watcher.name} is right outside — stealing will get you caught!</div>`
+      : `<div style="font-size:12px;color:#6ee7b7;margin-bottom:10px;">✅ Coast looks clear right now. Tagged items raise theft risk!</div>`;
+
+    const cards = state.fridge.map((slot, idx) => {
+      const m = ING[slot.id];
+      const tag = slot.owner
+        ? `<span class="item-badge steal">${state.npcs[slot.owner].name}'s</span>`
+        : `<span class="item-badge free">FREE</span>`;
+      return `
+        <button class="item-btn ${slot.owner ? "risky" : ""}" data-fridge="${idx}" ${slot.taken ? "disabled" : ""}>
+          <div class="item-main">
+            <span class="item-emoji">${m.emoji}</span>
+            <div><div class="item-name">${m.name}</div><div class="item-meta">${slot.taken ? "Taken" : slot.owner ? "Stealth risk" : "Unclaimed"}</div></div>
+          </div>
+          ${slot.taken ? "" : tag}
+        </button>`;
+    }).join("");
+
+    openModal(`
+      <div class="modal-header">
+        <div class="modal-icon">🧊</div>
+        <div><h2>Common Fridge</h2><div class="modal-sub">Take free leftovers or swipe your roommates' labeled food</div></div>
+      </div>
+      ${warn}
+      <div class="item-grid">${cards}</div>
+    `);
+
+    $("modal-body").querySelectorAll("[data-fridge]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.fridge);
+        const slot = state.fridge[idx];
+        if (!slot || slot.taken) return;
+        slot.taken = true;
+        if (slot.owner) {
+          window.HostelWorld.addRipple(480, 122, "#fb7185");
+          const w = window.HostelWorld.isNpcWatchingFridge();
+          const ownerNpc = state.npcs[slot.owner];
+          state.thefts += 1;
+          if (w && w.id === slot.owner) {
+            // Caught red-handed!
+            state.caught += 1;
+            ownerNpc.trust = Math.max(0, ownerNpc.trust - 22);
+            ownerNpc.memory.push(`Caught stealing ${ING[slot.id].name} (Day ${state.day})`);
+            window.SoundFX.caught();
+            window.HostelWorld.triggerShake(10, 0.42);
+            window.HostelWorld.alertNpc(slot.owner, `HEY!! Put my ${ING[slot.id].name} back!`);
+            applyStats({ dignity: -14, score: -15 });
+            toast(`🚨 Caught by ${ownerNpc.name}! -14 Dignity, trust plunged.`, "bad");
+            closeModal();
+            return;
+          }
+          // Sneaky theft succeeded — roommate may notice later!
+          state.inventory.push({ id: slot.id, stolen: true });
+          ownerNpc.memory.push(`Suspiciously lost ${ING[slot.id].name} (Day ${state.day})`);
+          ownerNpc.trust = Math.max(0, ownerNpc.trust - 8);
+          window.SoundFX.pickup();
+          toast(`🥷 Swiped ${ownerNpc.name}'s ${ING[slot.id].name}! Don't spill the masala.`, "good");
+        } else {
+          state.inventory.push({ id: slot.id, stolen: false });
+          window.SoundFX.pickup();
+          toast(`Grabbed ${ING[slot.id].name}!`, "good");
+        }
+        updateHUD();
+        openFridge();
+      });
+    });
+  }
+
+  function openKirana() {
+    window.SoundFX.click();
+    const shopItems = ["maggi", "eggs", "bread", "cheese", "butter", "coffee", "banana", "chips", "milk", "chilli"];
+    const cards = shopItems.map((id) => {
+      const m = ING[id];
+      const surged = id === state.surgeItem;
+      const price = surged ? m.price + 10 : m.price;
+      const afford = state.budget >= price;
+      return `
+        <button class="item-btn" data-buy="${id}" data-price="${price}" ${afford ? "" : "disabled"}>
+          <div class="item-main">
+            <span class="item-emoji">${m.emoji}</span>
+            <div><div class="item-name">${m.name}</div><div class="item-meta">${m.tag}</div></div>
+          </div>
+          <span class="item-badge ${surged ? "surge" : ""}">₹${price}${surged ? " ↑" : ""}</span>
+        </button>`;
+    }).join("");
+
+    openModal(`
+      <div class="modal-header">
+        <div class="modal-icon">🛒</div>
+        <div><h2>Wing Kirana Stall</h2><div class="modal-sub">Budget left: <strong style="color:#34d399">₹${Math.round(state.budget)}</strong> • Surge item tonight: <strong>${ING[state.surgeItem].name}</strong></div></div>
+      </div>
+      <div class="item-grid">${cards}</div>
+    `);
+
+    $("modal-body").querySelectorAll("[data-buy]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.buy;
+        const price = Number(btn.dataset.price);
+        if (state.budget < price) return;
+        state.inventory.push({ id, stolen: false });
+        window.SoundFX.cash();
+        applyStats({ budget: -price });
+        toast(`Bought ${ING[id].name} for ₹${price}`, "good");
+        openKirana();
+      });
+    });
+  }
+
+  function openMess() {
+    window.SoundFX.click();
+    const items = state.messLeftovers.map((id) => {
+      const m = ING[id];
+      return `
+        <button class="item-btn" data-mess="${id}" ${state.messTaken ? "disabled" : ""}>
+          <div class="item-main">
+            <span class="item-emoji">${m.emoji}</span>
+            <div><div class="item-name">${m.name}</div><div class="item-meta">Free leftover (1 pick/night)</div></div>
+          </div>
+          <span class="item-badge free">FREE</span>
+        </button>`;
+    }).join("");
+
+    openModal(`
+      <div class="modal-header">
+        <div class="modal-icon">🍲</div>
+        <div><h2>Mess Hall Counter</h2><div class="modal-sub">Grab 1 leftover staple politely, or talk to Mess Aunty directly.</div></div>
+      </div>
+      <div class="item-grid">${items}</div>
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <button class="ghost-btn" id="btn-mess-chat">💬 Talk to Mess Aunty</button>
+      </div>
+    `);
+
+    $("modal-body").querySelectorAll("[data-mess]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (state.messTaken) return;
+        const id = btn.dataset.mess;
+        state.messTaken = true;
+        state.inventory.push({ id, stolen: false });
+        window.SoundFX.pickup();
+        window.HostelWorld.showBubble("aunty", "Finish it properly, beta!");
+        toast(`Grabbed leftover ${ING[id].name} from the mess!`, "good");
+        updateHUD();
+        closeModal();
+      });
+    });
+    $("btn-mess-chat")?.addEventListener("click", () => openNPC("aunty"));
+  }
+
+  function openBed() {
+    openModal(`
+      <div class="modal-header">
+        <div class="modal-icon">🛏️</div>
+        <div><h2>Power Nap?</h2><div class="modal-sub">Restores <strong>+32 Energy</strong>, costs <strong>-10 Hunger</strong> & skips a bit of time.</div></div>
+      </div>
+      <p style="font-size:13.5px;color:#dfd4c0;margin-bottom:14px;">${state.nappedToday ? "You already napped tonight — sleep too much and you'll miss dinner!" : "A crisp 20-minute hostel nap resets your hands for the stove."}</p>
+      <div style="display:flex;gap:10px;">
+        <button class="primary-btn" id="btn-do-nap" ${state.nappedToday ? "disabled" : ""}>😴 Take 20-Min Nap</button>
+        <button class="ghost-btn" id="btn-cancel-nap">Stay Awake</button>
+      </div>
+    `);
+    $("btn-cancel-nap")?.addEventListener("click", closeModal);
+    $("btn-do-nap")?.addEventListener("click", () => {
+      state.nappedToday = true;
+      state.secLeft = Math.max(8, state.secLeft - 12);
+      window.SoundFX.nap();
+      applyStats({ energy: 32, hunger: -10 });
+      toast("😴 Power nap done! +32 Energy.", "good");
+      closeModal();
+    });
+  }
+
+  // ---------------- Cooking + Heat Timing Minigame ----------------
+
+  function openStove() {
+    if (state.inventory.length < 3) {
+      openModal(`
+        <div class="modal-header">
+          <div class="modal-icon">🍳</div>
+          <div><h2>Induction Stove</h2><div class="modal-sub">Pick <strong>3 ingredients</strong> to invent a dish!</div></div>
+        </div>
+        <p style="font-size:14px;color:#e5d9c5;margin-bottom:14px;">You only have <strong>${state.inventory.length}/3</strong> ingredients right now. Grab more from the <strong>Common Fridge</strong>, <strong>Wing Kirana</strong>, <strong>Mess Hall</strong>, or barter with <strong>Arjun / Kabir</strong>!</p>
+        <button class="primary-btn" id="btn-ok-stove">Got It</button>
+      `);
+      $("btn-ok-stove")?.addEventListener("click", closeModal);
+      return;
+    }
+
+    let selected = [];
+    let heatPhase = "pick"; // pick | heat | cooking | done
+    let heatPos = 0;
+    let heatDir = 1;
+    const sweetStart = 46 + Math.floor(Math.random() * 14);
+    const sweetWidth = 18;
+
+    function drawPick() {
+      const slotsHtml = [0, 1, 2].map((s) => {
+        const idx = selected[s];
+        if (idx === undefined) return `<div class="cook-slot"><span style="opacity:.4">Slot ${s + 1}</span></div>`;
+        const m = ING[state.inventory[idx].id];
+        return `<div class="cook-slot filled"><span style="font-size:24px">${m.emoji}</span><strong style="font-size:12px">${m.name}</strong></div>`;
+      }).join("");
+
+      const invBtns = state.inventory.map((it, i) => {
+        const m = ING[it.id];
+        const isSel = selected.includes(i);
+        return `
+          <button class="item-btn ${isSel ? "selected" : ""}" data-pick="${i}">
+            <div class="item-main">
+              <span class="item-emoji">${m.emoji}</span>
+              <div><div class="item-name">${m.name}</div><div class="item-meta">${m.tag}${it.stolen ? " • stolen" : ""}</div></div>
+            </div>
+            <span class="item-badge">${isSel ? "✓" : "+"}</span>
+          </button>`;
+      }).join("");
+
+      openModal(`
+        <div class="modal-header">
+          <div class="modal-icon">🍳</div>
+          <div><h2>Induction Stove</h2><div class="modal-sub">Combine any 3 items — AI Chef judges synergy & invents the dish!</div></div>
+        </div>
+        <div class="cook-slots">${slotsHtml}</div>
+        <div class="item-grid">${invBtns}</div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px;">
+          <button class="primary-btn" id="btn-start-heat" ${selected.length === 3 ? "" : "disabled"}>🔥 Start Cooking →</button>
+        </div>
+      `);
+
+      $("modal-body").querySelectorAll("[data-pick]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const i = Number(btn.dataset.pick);
+          if (selected.includes(i)) selected = selected.filter((x) => x !== i);
+          else if (selected.length < 3) selected.push(i);
+          window.SoundFX.click();
+          drawPick();
+        });
+      });
+
+      $("btn-start-heat")?.addEventListener("click", () => {
+        if (selected.length !== 3) return;
+        startHeatMinigame();
+      });
+    }
+
+    function startHeatMinigame() {
+      heatPhase = "heat";
+      heatPos = 5;
+      heatDir = 1;
+      const pickedNames = selected.map((i) => `${ING[state.inventory[i].id].emoji} ${ING[state.inventory[i].id].name}`).join(" + ");
+      $("modal-body").innerHTML = `
+        <div class="modal-header">
+          <div class="modal-icon">🔥</div>
+          <div><h2>Watch the Heat!</h2><div class="modal-sub">${pickedNames}</div></div>
+        </div>
+        <div class="heat-panel">
+          <div class="heat-label">
+            <span style="color:#38bdf8">RAW</span>
+            <span style="color:#34d399">GOLDEN ZONE</span>
+            <span style="color:#ef4444">BURNT!</span>
+          </div>
+          <div class="heat-track">
+            <div class="heat-sweet" style="left:${sweetStart}%;width:${sweetWidth}%"></div>
+            <div class="heat-cursor" id="heat-cursor" style="left:5%"></div>
+          </div>
+        </div>
+        <button class="primary-btn" id="btn-stop-heat" style="width:100%;font-size:16px;padding:14px;">✋ PULL OFF HEAT!</button>
+        <p style="text-align:center;font-size:11.5px;color:#b6aa98;margin-top:8px;">Hit the white golden box for a huge AI taste bonus!</p>
+      `;
+
+      window.SoundFX.sizzle();
+      const speed = state.mode === "rush" ? 132 : 108;
+      let prev = performance.now();
+      const tick = (now) => {
+        if (heatPhase !== "heat") return;
+        const dt = Math.min(0.05, (now - prev) / 1000);
+        prev = now;
+        heatPos += heatDir * speed * dt;
+        if (heatPos >= 98) { heatPos = 98; heatDir = -1; }
+        if (heatPos <= 2) { heatPos = 2; heatDir = 1; }
+        const cur = $("heat-cursor");
+        if (cur) cur.style.left = `${heatPos}%`;
+        heatRaf = requestAnimationFrame(tick);
+      };
+      heatRaf = requestAnimationFrame(tick);
+
+      $("btn-stop-heat").addEventListener("click", async () => {
+        heatPhase = "cooking";
+        cancelAnimationFrame(heatRaf);
+        const center = sweetStart + sweetWidth / 2;
+        const dist = Math.abs(heatPos - center);
+        let quality = "good";
+        let heatScore = 76;
+        if (dist <= sweetWidth * 0.45) { quality = "perfect"; heatScore = 98; }
+        else if (heatPos < sweetStart - 10) { quality = "raw"; heatScore = 28; }
+        else if (heatPos > sweetStart + sweetWidth + 12) { quality = "burnt"; heatScore = 18; }
+        else { heatScore = 78; }
+
+        const pickedIds = selected.map((i) => state.inventory[i].id);
+        // Remove chosen items from inventory (descending index order)
+        [...selected].sort((a, b) => b - a).forEach((idx) => state.inventory.splice(idx, 1));
+        updateHUD();
+
+        $("modal-body").innerHTML = `
+          <div style="text-align:center;padding:34px 10px;">
+            <div style="font-size:44px;margin-bottom:10px;">${quality === "burnt" ? "💨" : "🍳"}</div>
+            <h3><span class="spinner"></span>AI Chef is tasting your creation…</h3>
+            <p style="font-size:12.5px;color:#b6aa98;margin-top:6px;">Heat result: <strong>${quality.toUpperCase()}</strong> (${heatScore}/100)</p>
+          </div>`;
+
+        let dish;
+        try {
+          const res = await fetch("/api/cook", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              ingredients: pickedIds,
+              heat_quality: quality,
+              heat_score: heatScore,
+              day: state.day,
+              mode: state.mode,
+              stolen_count: state.thefts,
+              recent_dishes: state.cookedDishes.map((d) => d.dish_name),
+            }),
+          });
+          dish = await res.json();
+        } catch {
+          dish = {
+            dish_name: "Mystery Midnight Pan",
+            rating: quality === "perfect" ? 78 : quality === "burnt" ? 28 : 56,
+            taste: 60,
+            stomach_risk: 40,
+            hunger_gain: 30,
+            energy_delta: 10,
+            dignity_delta: 2,
+            badge: "Offline Survival",
+            tasting_note: "The Wi-Fi blinked, so you ate it straight out of the pan.",
+            side_effect: "None",
+            provider: "local-chef",
+          };
+        }
+
+        setAiBadge(dish.provider);
+        state.cookedDishes.push({ ...dish, ingredients: pickedIds, heat: quality });
+
+        // Persist in Recipe Book!
+        if (!save.recipes.some((r) => r.dish_name === dish.dish_name)) {
+          save.recipes.unshift({
+            dish_name: dish.dish_name,
+            rating: dish.rating,
+            badge: dish.badge,
+            ingredients: pickedIds.map((id) => `${ING[id].emoji} ${ING[id].name}`).join(", "),
+            note: dish.tasting_note,
+          });
+          save.recipes = save.recipes.slice(0, 40);
+          writeSave(save);
+        }
+
+        const scoreGain = Math.round(dish.rating * (quality === "perfect" ? 3.0 : 2.2));
+        if (dish.rating >= 60) window.SoundFX.cookGood();
+        else { window.SoundFX.cookBad(); window.HostelWorld.triggerShake(6, 0.25); }
+
+        const chip = (label, v) => {
+          const cls = v > 0 ? "pos" : v < 0 ? "neg" : "";
+          const sign = v > 0 ? "+" : "";
+          return `<span class="delta-chip ${cls}">${label} ${sign}${v}</span>`;
+        };
+
+        $("modal-body").innerHTML = `
+          <div class="modal-header">
+            <div class="modal-icon">${dish.rating >= 75 ? "🏆" : dish.rating >= 45 ? "🍽️" : "☠️"}</div>
+            <div><h2>Served!</h2><div class="modal-sub">Heat: <strong>${quality.toUpperCase()}</strong> • Judged by <code>${dish.provider}</code></div></div>
+          </div>
+          <div class="dish-result">
+            <div class="dish-top">
+              <div>
+                <div class="dish-badge">${dish.badge}</div>
+                <div class="dish-name" style="margin-top:6px;">${dish.dish_name}</div>
+              </div>
+              <div class="dish-score">${dish.rating}</div>
+            </div>
+            <p class="dish-note">"${dish.tasting_note}"</p>
+            <div class="delta-row">
+              ${chip("Hunger", dish.hunger_gain)}
+              ${chip("Energy", dish.energy_delta)}
+              ${chip("Dignity", dish.dignity_delta)}
+              <span class="delta-chip pos">+${scoreGain} PTS</span>
+              ${dish.side_effect && dish.side_effect !== "None" ? `<span class="delta-chip">${dish.side_effect}</span>` : ""}
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px;">
+            <button class="primary-btn" id="btn-eat-done">Back to Corridor</button>
+          </div>
+        `;
+
+        applyStats({
+          hunger: dish.hunger_gain,
+          energy: dish.energy_delta,
+          dignity: dish.dignity_delta,
+          score: scoreGain,
+        });
+
+        $("btn-eat-done")?.addEventListener("click", closeModal);
+      });
+    }
+
+    drawPick();
+  }
+
+  // ---------------- AI Roommate NPCs (Persistent Memory!) ----------------
+
+  function openNPC(npcId) {
+    const npc = state.npcs[npcId];
+    let lastReply = npc.trust < 40
+      ? `Hmm... what do you want? Still thinking about what happened earlier.`
+      : npcId === "arjun"
+        ? "Yo bro! Got eggs and oats if you've got something fair to trade."
+        : npcId === "kabir"
+          ? "Deploying at 1 AM. Make it quick — trade, borrow, or leave."
+          : "Yes beta? Be polite and I might share extra dal or rice.";
+
+    function renderNpcModal(busy = false) {
+      const memHtml = npc.memory.slice(-3).map((m) => `<span class="memory-tag">🧠 ${m}</span>`).join("");
+      const stockOpts = npc.stock.length
+        ? npc.stock.map((id) => `<option value="${id}">${ING[id].emoji} ${ING[id].name}</option>`).join("")
+        : `<option value="">(Out of stock)</option>`;
+      const invOpts = state.inventory.length
+        ? state.inventory.map((it) => `<option value="${it.id}">${ING[it.id].emoji} ${ING[it.id].name}</option>`).join("")
+        : `<option value="">(You have no items)</option>`;
+
+      openModal(`
+        <div class="modal-header">
+          <div class="modal-icon">${npc.emoji}</div>
+          <div><h2>${npc.name}</h2><div class="modal-sub">${npc.role} • Remembers everything you do</div></div>
+        </div>
+        <div class="npc-trust-row">
+          <span>Trust</span>
+          <div class="trust-bar"><div class="trust-fill" style="width:${npc.trust}%"></div></div>
+          <strong>${npc.trust}/100</strong>
+        </div>
+        <div class="memory-tags">${memHtml}</div>
+        <div class="npc-bubble">${busy ? `<span class="spinner"></span>${npc.name} is thinking…` : `"${lastReply}"`}</div>
+        <div class="npc-controls">
+          <div class="npc-select-row">
+            <select id="npc-want" title="What you want from them">${stockOpts}</select>
+            <select id="npc-offer" title="What you offer to trade">${invOpts}</select>
+          </div>
+          <div class="npc-actions">
+            <button class="primary-btn" data-act="trade" ${!npc.stock.length || !state.inventory.length || busy ? "disabled" : ""}>🤝 Swap Item</button>
+            <button class="ghost-btn" data-act="borrow" ${!npc.stock.length || busy ? "disabled" : ""}>🙏 Borrow Free</button>
+            <button class="ghost-btn" data-act="bluff" ${!npc.stock.length || busy ? "disabled" : ""}>🃏 Bluff</button>
+            <button class="ghost-btn" data-act="apologize" ${busy ? "disabled" : ""}>😅 Apologize</button>
+          </div>
+          <div class="npc-input-row">
+            <input id="npc-custom" type="text" maxlength="140" placeholder="Or say something sneaky / convincing…" ${busy ? "disabled" : ""} />
+            <button class="ghost-btn" id="npc-send" ${busy ? "disabled" : ""}>Send</button>
+          </div>
+        </div>
+      `);
+
+      const sendAction = async (action, msg = "") => {
+        const wantItem = $("npc-want")?.value || null;
+        const offerItem = $("npc-offer")?.value || null;
+        renderNpcModal(true);
+        let data;
+        try {
+          const res = await fetch("/api/npc", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              npc_id: npcId,
+              action,
+              message: msg,
+              offer_item: offerItem,
+              want_item: wantItem,
+              trust: npc.trust,
+              memory: npc.memory,
+              inventory: state.inventory.map((i) => i.id),
+              npc_stock: npc.stock,
+              budget: Math.round(state.budget),
+              day: state.day,
+            }),
+          });
+          data = await res.json();
+        } catch {
+          data = { reply: "Too sleepy right now, try again!", trust_delta: 0, give_item: null, take_item: null, cash_delta: 0, dignity_delta: 0, outcome: "chat", memory_note: "", provider: "local-npc" };
+        }
+        setAiBadge(data.provider);
+        lastReply = data.reply;
+        npc.trust = Math.max(0, Math.min(100, npc.trust + (data.trust_delta || 0)));
+        if (data.memory_note) npc.memory.push(data.memory_note);
+        if (data.take_item) {
+          const idx = state.inventory.findIndex((i) => i.id === data.take_item);
+          if (idx >= 0) state.inventory.splice(idx, 1);
+        }
+        if (data.give_item) {
+          const sIdx = npc.stock.indexOf(data.give_item);
+          if (sIdx >= 0) npc.stock.splice(sIdx, 1);
+          state.inventory.push({ id: data.give_item, stolen: false });
+          window.SoundFX.pickup();
+          toast(`Got ${ING[data.give_item].name} from ${npc.name}!`, "good");
+        }
+        if (data.outcome === "bluff_failed" || data.outcome === "caught") {
+          window.SoundFX.caught();
+          window.HostelWorld.triggerShake(6, 0.25);
+        }
+        window.HostelWorld.showBubble(npcId, data.reply, 4.0);
+        applyStats({ budget: data.cash_delta || 0, dignity: data.dignity_delta || 0, score: data.give_item ? 25 : 0 });
+        renderNpcModal(false);
+      };
+
+      $("modal-body").querySelectorAll("[data-act]").forEach((b) => {
+        b.addEventListener("click", () => sendAction(b.dataset.act));
+      });
+      $("npc-send")?.addEventListener("click", () => {
+        const val = $("npc-custom").value.trim();
+        if (val) sendAction("custom", val);
+      });
+      $("npc-custom")?.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          const val = $("npc-custom").value.trim();
+          if (val) sendAction("custom", val);
+        }
+      });
+    }
+
+    renderNpcModal(false);
+  }
+
+  function openCookbook() {
+    const rows = save.recipes.length
+      ? save.recipes.map((r) => `
+          <div class="recipe-row">
+            <div>
+              <strong>${r.dish_name} <span class="item-badge" style="margin-left:4px">${r.badge}</span></strong>
+              <small>${r.ingredients}</small>
+              <small style="font-style:italic">"${r.note}"</small>
+            </div>
+            <strong style="color:#f59e0b;font-size:20px">${r.rating}</strong>
+          </div>`).join("")
+      : `<p style="color:#b6aa98;font-size:13.5px;padding:18px 0;text-align:center;">No dishes invented yet. Hit the induction stove and create something legendary (or illegal).</p>`;
+
+    openModal(`
+      <div class="modal-header">
+        <div class="modal-icon">📖</div>
+        <div><h2>Hostel Recipe Book</h2><div class="modal-sub">${save.recipes.length} AI-invented dish(es) saved locally</div></div>
+      </div>
+      <div class="recipe-list">${rows}</div>
+    `);
+  }
+
+  function handleInteract(zoneId) {
+    if (!state || !state.active || modalOpen) return;
+    if (zoneId === "fridge") return openFridge();
+    if (zoneId === "kirana") return openKirana();
+    if (zoneId === "mess") return openMess();
+    if (zoneId === "bed") return openBed();
+    if (zoneId === "stove") return openStove();
+    if (zoneId === "arjun" || zoneId === "kabir") return openNPC(zoneId);
+  }
+
+  async function endRun(won, reason) {
+    if (!state || !state.active) return;
+    state.active = false;
+    clearInterval(timerHandle);
+    closeModal();
+    window.HostelWorld.setFrozen(true);
+
+    const finalScore = Math.round(state.score + (won ? state.budget * 2 + state.hunger : 0));
+    if (finalScore > (save.best[state.mode] || 0)) save.best[state.mode] = finalScore;
+    if (state.mode === "daily" && won) {
+      const today = todayIST();
+      if (save.lastDaily !== today) {
+        save.streak = (save.streak || 0) + 1;
+        save.lastDaily = today;
+      }
+    }
+    writeSave(save);
+    updateTitleMeta();
+
+    if (won) window.SoundFX.win();
+    else window.SoundFX.lose();
+
+    $("go-badge").textContent = won ? "SURVIVED ✨" : "MESSED UP ☠️";
+    $("go-title").textContent = won ? "Wing Legend" : "Cooking privileges revoked";
+    $("go-summary").textContent = reason;
+    $("go-score").textContent = finalScore;
+    $("go-dishes").textContent = state.cookedDishes.length;
+    $("go-budget").textContent = `₹${Math.round(state.budget)}`;
+    $("go-caught").textContent = state.caught;
+    $("go-tip").textContent = "Generating AI survival report card…";
+
+    const bestDish = state.cookedDishes.length
+      ? state.cookedDishes.reduce((a, b) => (b.rating > a.rating ? b : a))
+      : null;
+    if (bestDish) {
+      $("go-best-dish").classList.remove("hidden");
+      $("go-best-dish").innerHTML = `🏅 Best dish: <strong>${bestDish.dish_name}</strong> (${bestDish.rating}/100) — ${bestDish.badge}`;
+    } else {
+      $("go-best-dish").classList.add("hidden");
+    }
+
+    $("gameover-overlay").classList.remove("hidden");
+
+    try {
+      const res = await fetch("/api/recap", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: state.mode,
+          won,
+          reason,
+          days_survived: state.day,
+          score: finalScore,
+          dishes: state.cookedDishes,
+          budget_left: Math.round(state.budget),
+          thefts: state.thefts,
+          caught: state.caught,
+          arjun_trust: state.npcs.arjun.trust,
+          kabir_trust: state.npcs.kabir.trust,
+        }),
+      });
+      if (res.ok) {
+        const recap = await res.json();
+        setAiBadge(recap.provider);
+        $("go-title").textContent = recap.title;
+        $("go-summary").textContent = recap.summary;
+        $("go-tip").textContent = `Tip: ${recap.tip}`;
+      }
+    } catch {
+      $("go-tip").textContent = "Tip: Balance cheap kirana staples with smart roommate trades.";
+    }
+  }
+
+  function backToMenu() {
+    clearInterval(timerHandle);
+    state = null;
+    closeModal();
+    $("gameover-overlay").classList.add("hidden");
+    $("hud").classList.add("hidden");
+    $("dock").classList.add("hidden");
+    $("controls-hint").classList.add("hidden");
+    $("interact-btn").classList.add("hidden");
+    $("title-overlay").classList.remove("hidden");
+    window.HostelWorld.setFrozen(true);
+    updateTitleMeta();
+  }
+
+  // ---------------- Bootstrap ----------------
+
+  window.addEventListener("DOMContentLoaded", async () => {
+    updateTitleMeta();
+
+    window.HostelWorld.init($("game-canvas"), {
+      onInteract: handleInteract,
+      onNearestChange: (zone) => {
+        const btn = $("interact-btn");
+        if (!zone || !state?.active || modalOpen) {
+          btn.classList.add("hidden");
+        } else {
+          $("interact-label").textContent = zone.label;
+          btn.classList.remove("hidden");
+        }
+      },
+    });
+
+    $("interact-btn").addEventListener("click", () => {
+      const label = $("interact-label").textContent;
+      if (!state?.active) return;
+      if (label.includes("Stove")) handleInteract("stove");
+      else if (label.includes("Nap")) handleInteract("bed");
+      else if (label.includes("Fridge")) handleInteract("fridge");
+      else if (label.includes("Kirana")) handleInteract("kirana");
+      else if (label.includes("Mess")) handleInteract("mess");
+      else if (label.includes("Arjun")) handleInteract("arjun");
+      else if (label.includes("Kabir")) handleInteract("kabir");
+    });
+
+    document.querySelectorAll("[data-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => startGame(btn.dataset.mode));
+    });
+
+    $("modal-close").addEventListener("click", closeModal);
+    $("modal-overlay").addEventListener("click", (e) => {
+      if (e.target === $("modal-overlay")) closeModal();
+    });
+    $("btn-cookbook").addEventListener("click", () => (state ? openCookbook() : null));
+    $("btn-title-cookbook").addEventListener("click", openCookbook);
+    $("btn-go-cookbook").addEventListener("click", openCookbook);
+    $("btn-mute").addEventListener("click", () => {
+      const muted = window.SoundFX.toggleMute();
+      $("btn-mute").textContent = muted ? "🔇" : "🔊";
+    });
+    $("btn-restart-mini").addEventListener("click", backToMenu);
+    $("btn-go-menu").addEventListener("click", backToMenu);
+    $("btn-play-again").addEventListener("click", () => startGame(state?.mode || "broke"));
+    $("btn-next-day").addEventListener("click", advanceDay);
+
+    window.addEventListener("keydown", (e) => {
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+      if (e.code === "Escape" && modalOpen) closeModal();
+      if (e.code === "KeyR" && !modalOpen) openCookbook();
+    });
+
+    // Check API health status
+    try {
+      const res = await fetch("/api/health");
+      if (res.ok) {
+        const h = await res.json();
+        const active = [h.providers.groq ? "Groq" : null, h.providers.gemini ? "Gemini" : null].filter(Boolean);
+        $("server-status").textContent = active.length
+          ? `🟢 Live AI: ${active.join(" + ")}`
+          : "🟡 Local AI Chef ready (add keys for live LLM)";
+      }
+    } catch {
+      $("server-status").textContent = "🟡 Local AI Chef mode";
+    }
+  });
+})();
