@@ -614,14 +614,19 @@
     });
     $("btn-mess-wash")?.addEventListener("click", () => {
       if (state.messWashed) return;
-      state.messWashed = true;
-      state.npcs.aunty.trust = Math.min(100, state.npcs.aunty.trust + 12);
-      state.npcs.aunty.memory.push(`Washed steel trays (Day ${state.day})`);
-      window.SoundFX.cash();
-      applyStats({ budget: 25, energy: -12, dignity: 4, score: 25 });
-      window.HostelWorld.showBubble("aunty", "Good kid! Keep ₹25 for chai.");
-      toast(`Washed trays! +₹25 & +12 ${state.npcs.aunty.name} trust.`, "good");
-      closeModal();
+      const body = $("modal-body");
+      window.MiniGames.playTrayScrub(body, state.npcs.aunty.name, (res) => {
+        state.messWashed = true;
+        const cash = res.bonus ? 30 : 25;
+        const trust = res.bonus ? 16 : 12;
+        state.npcs.aunty.trust = Math.min(100, state.npcs.aunty.trust + trust);
+        state.npcs.aunty.memory.push(`Scrubbed steel trays clean (Day ${state.day})`);
+        window.SoundFX.cash();
+        applyStats({ budget: cash, energy: -10, dignity: 5, score: 35 });
+        window.HostelWorld.showBubble("aunty", "So shiny! Keep ₹" + cash + " beta!");
+        toast(`${res.label} +₹${cash} & +${trust} ${state.npcs.aunty.name} trust.`, "good");
+        closeModal();
+      });
     });
     $("btn-mess-chat")?.addEventListener("click", () => openNPC("aunty"));
   }
@@ -1042,21 +1047,24 @@
       });
       $("npc-favor")?.addEventListener("click", () => {
         if (state.favorsDone[npcId]) return;
-        state.favorsDone[npcId] = true;
-        npc.trust = Math.min(100, npc.trust + 20);
-        const lines = {
-          arjun: `Helped re-rack ${npc.name}'s dumbbells! Respect (+₹20, +20 Trust).`,
-          kabir: `Fixed a centering CSS bug for ${npc.name}! (+₹25, +20 Trust).`,
-          aunty: `Stacked plates for ${npc.name}! (+₹20, +20 Trust).`,
+        const ui = $("npc-ui");
+        const finishFavor = (res) => {
+          state.favorsDone[npcId] = true;
+          const trustAdd = res.bonus ? 24 : 18;
+          const baseCash = npcId === "kabir" ? 25 : 20;
+          const cash = baseCash + (res.bonus ? 5 : 0);
+          npc.trust = Math.min(100, npc.trust + trustAdd);
+          npc.memory.push(`Clutch favor (${res.bonus ? "aced" : "done"}) Day ${state.day}`);
+          lastReply = `${res.label} Here's ₹${cash}, appreciate it!`;
+          npc3d?.setMood("happy", npc.trust);
+          window.SoundFX.cash();
+          applyStats({ budget: cash, energy: -10, dignity: 5, score: res.bonus ? 40 : 25 });
+          toast(`${npc.name}: ${res.label} (+₹${cash}, +${trustAdd}T)`, "good");
+          renderNpcModal(false);
         };
-        const cash = npcId === "kabir" ? 25 : 20;
-        npc.memory.push(`Did a clutch favor (Day ${state.day})`);
-        lastReply = lines[npcId];
-        npc3d?.setMood("happy", npc.trust);
-        window.SoundFX.cash();
-        applyStats({ budget: cash, energy: -12, dignity: 4, score: 25 });
-        toast(lines[npcId], "good");
-        renderNpcModal(false);
+        if (npcId === "arjun") window.MiniGames.playGymSpot(ui, npc.name, finishFavor);
+        else if (npcId === "kabir") window.MiniGames.playCssFix(ui, npc.name, finishFavor);
+        else window.MiniGames.playTrayScrub(ui, npc.name, finishFavor);
       });
       $("npc-send")?.addEventListener("click", () => {
         const val = $("npc-custom").value.trim();
@@ -1115,13 +1123,18 @@
       </div>
     `);
     $("btn-rack-help")?.addEventListener("click", () => {
-      state.arjunStashDone = true;
-      a.trust = Math.min(100, a.trust + 12);
-      a.memory.push(`Racked dumbbells (Day ${state.day})`);
-      window.SoundFX.cash();
-      applyStats({ budget: 20, energy: -12, dignity: 4, score: 25 });
-      toast(`Racked weights for ${a.name}! +₹20 & +12 Trust.`, "good");
-      closeModal();
+      const body = $("modal-body");
+      window.MiniGames.playGymSpot(body, a.name, (res) => {
+        state.arjunStashDone = true;
+        const cash = res.bonus ? 25 : 20;
+        const trust = res.bonus ? 16 : 12;
+        a.trust = Math.min(100, a.trust + trust);
+        a.memory.push(`Spotted weights (Day ${state.day})`);
+        window.SoundFX.cash();
+        applyStats({ budget: cash, energy: -10, dignity: 4, score: res.bonus ? 40 : 25 });
+        toast(`${res.label} +₹${cash} & +${trust} ${a.name} trust.`, "good");
+        closeModal();
+      });
     });
     $("btn-rack-swipe")?.addEventListener("click", () => {
       state.arjunStashDone = true;
@@ -1169,13 +1182,18 @@
       </div>
     `);
     $("btn-desk-debug")?.addEventListener("click", () => {
-      state.kabirDeskDone = true;
-      k.trust = Math.min(100, k.trust + 10);
-      k.memory.push(`Fixed CSS bug (Day ${state.day})`);
-      window.SoundFX.cash();
-      applyStats({ budget: 25, energy: -10, dignity: 4, score: 30 });
-      toast(`Fixed ${k.name}'s bug! +₹25 & +30 PT.`, "good");
-      closeModal();
+      const body = $("modal-body");
+      window.MiniGames.playCssFix(body, k.name, (res) => {
+        state.kabirDeskDone = true;
+        const cash = res.bonus ? 30 : 25;
+        const trust = res.bonus ? 14 : 10;
+        k.trust = Math.min(100, k.trust + trust);
+        k.memory.push(`Fixed CSS bug (Day ${state.day})`);
+        window.SoundFX.cash();
+        applyStats({ budget: cash, energy: -8, dignity: 5, score: res.bonus ? 45 : 30 });
+        toast(`${res.label} +₹${cash} & +${trust} ${k.name} trust.`, "good");
+        closeModal();
+      });
     });
     $("btn-desk-raid")?.addEventListener("click", () => {
       state.kabirDeskDone = true;

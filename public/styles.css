@@ -1479,6 +1479,148 @@ button, a, select, input {
   margin-right: 6px;
 }
 
+/* Favor & Chore Micro-Games */
+.mg-wrap {
+  padding: 12px;
+  border-radius: 10px;
+  background: #181322;
+  border: 2.5px solid var(--ink);
+  box-shadow: var(--shadow-hard-sm);
+}
+.mg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: "Silkscreen", monospace;
+  font-size: 11px;
+  margin-bottom: 6px;
+}
+.mg-badge {
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--maggi);
+  color: var(--paper-ink);
+  border: 1.5px solid var(--ink);
+  font-size: 9px;
+}
+.mg-hint {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.mg-wrong { background: #59222d !important; border-color: var(--chili) !important; }
+
+.gym-track {
+  position: relative;
+  height: 36px;
+  border-radius: 8px;
+  background: #282135;
+  border: 2px solid var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+.gym-center {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--mint);
+}
+.gym-bar {
+  width: 58%;
+  height: 10px;
+  border-radius: 4px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  transition: transform 0.08s linear;
+}
+.gym-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mg-side { background: #352c45; color: var(--text); }
+.mg-side.mg-hot { background: var(--maggi); color: var(--paper-ink); animation: blink 0.45s infinite; }
+
+.css-preview {
+  position: relative;
+  height: 76px;
+  border-radius: 8px;
+  background: #101522;
+  border: 2px solid var(--line);
+  margin-bottom: 8px;
+  overflow: hidden;
+}
+.css-target {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 6px 12px;
+  border: 2px dashed var(--mint);
+  border-radius: 5px;
+  font-family: "Silkscreen", monospace;
+  font-size: 8px;
+  color: var(--mint);
+}
+.css-div {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  padding: 6px 12px;
+  border-radius: 5px;
+  background: var(--chili);
+  color: #fff;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 11px;
+  font-weight: 700;
+  border: 2px solid var(--ink);
+  transition: all 0.25s ease;
+}
+.css-div.s1 { top: 14px; left: 26%; }
+.css-div.s2 { top: 18px; left: 50%; transform: translateX(-50%); background: var(--maggi); color: var(--paper-ink); }
+.css-bug-line { font-size: 12px; margin-bottom: 8px; color: #fca5a5; }
+.css-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.css-opt { padding: 7px 6px; font-size: 10.5px; }
+
+.tray-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.tray-tile {
+  position: relative;
+  height: 58px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #cbd5e1, #94a3b8);
+  border: 2.5px solid var(--ink);
+  box-shadow: var(--shadow-hard-sm);
+  cursor: pointer;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+}
+.tray-tile.clean { background: linear-gradient(135deg, #a7f3d0, #4ad6a8); }
+.tray-stain {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 30% 40%, #c2410c 0%, #92400e 42%, transparent 72%),
+              radial-gradient(circle at 72% 65%, #b45309 0%, #78350f 36%, transparent 66%);
+  opacity: 1;
+  transition: opacity 0.14s ease;
+}
+.tray-label {
+  position: relative;
+  z-index: 2;
+  font-family: "Silkscreen", monospace;
+  font-size: 9px;
+  color: #14101c;
+  background: rgba(255, 255, 255, 0.72);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+@media (max-width: 720px) {
+  .css-opts { grid-template-columns: 1fr; }
+}
+
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes blink { 50% { opacity: 0.45; } }
 
