@@ -978,7 +978,141 @@ button, a, select, input {
 }
 .ghost-btn:hover { background: #433757; }
 
-/* 3D Low-Poly Diorama Viewports (Cooking + NPC Trades) */
+/* 3D Full-Screen Immersive Scenes (Cooking + NPC Trades) */
+.overlay.fs-mode {
+  padding: 0;
+  background: #0e0b14;
+}
+.modal-card.fullscreen-3d {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: #141824;
+}
+.modal-card.fullscreen-3d .modal-close {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  z-index: 65;
+  width: 36px;
+  height: 36px;
+  font-size: 13px;
+}
+.fs-header {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(14px, env(safe-area-inset-left));
+  z-index: 62;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: rgba(24, 20, 31, 0.84);
+  border: 2.5px solid var(--ink);
+  box-shadow: 3px 3px 0 #0a070e;
+  backdrop-filter: blur(6px);
+  max-width: calc(100vw - 80px);
+}
+.fs-header h2 {
+  font-family: "Silkscreen", monospace;
+  font-size: 15px;
+  line-height: 1.1;
+}
+.fs-header .modal-sub { font-size: 11px; margin-top: 2px; }
+.fs-header .modal-icon { width: 36px; height: 36px; font-size: 20px; flex-shrink: 0; }
+
+.scene3d-fullscreen {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  z-index: 55;
+  background: #161b29;
+}
+
+.fs-bottom-dock {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 62;
+  width: min(760px, calc(100vw - 20px));
+  max-height: 44vh;
+  overflow-y: auto;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(28, 22, 38, 0.9);
+  border: 2.5px solid var(--ink);
+  box-shadow: 5px 5px 0 #0a070e;
+  backdrop-filter: blur(8px);
+}
+.fs-bottom-dock .cook-slots { margin-bottom: 8px; }
+.fs-bottom-dock .cook-slot { min-height: 54px; padding: 6px; }
+.fs-bottom-dock .item-grid { margin: 6px 0; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); }
+
+.scene3d-toss-btn {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(min(44vh, 260px) + 22px);
+  z-index: 63;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--maggi);
+  color: var(--paper-ink);
+  border: 2.5px solid var(--ink);
+  box-shadow: 4px 4px 0 #0a070e;
+  font-family: "Silkscreen", monospace;
+  font-size: 11px;
+  cursor: pointer;
+}
+.scene3d-toss-btn:hover { background: #ffd866; transform: translate(-1px, -1px); }
+
+.amok-banner {
+  position: absolute;
+  top: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  border-radius: 6px;
+  background: var(--chili);
+  color: #fff;
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 #0a070e;
+  font-family: "Silkscreen", monospace;
+  font-size: 9.5px;
+  z-index: 12;
+  white-space: nowrap;
+  animation: blink 0.65s infinite;
+}
+
+.safe-pill {
+  position: absolute;
+  top: 4px;
+  right: 10px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--mint);
+  color: #0e241b;
+  border: 1.5px solid var(--ink);
+  font-family: "Silkscreen", monospace;
+  font-size: 8.5px;
+  z-index: 6;
+  pointer-events: none;
+}
+
+/* 3D Low-Poly Diorama Viewports (fallback box) */
 .scene3d-box {
   position: relative;
   width: 100%;
@@ -1357,6 +1491,12 @@ button, a, select, input {
   .stat-bar { width: 28px; }
   .controls-hint { display: none; }
   .objective-box { display: none; }
+}
+@media (max-width: 720px) {
+  .fs-bottom-dock { max-height: 48vh; padding: 10px; width: calc(100vw - 12px); bottom: max(6px, env(safe-area-inset-bottom)); }
+  .scene3d-toss-btn { bottom: calc(48vh + 12px); right: 10px; padding: 7px 11px; font-size: 9.5px; }
+  .fs-header h2 { font-size: 12.5px; }
+  .fs-header .modal-sub { display: none; }
 }
 @media (max-width: 720px) {
   #app { padding: max(5px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); gap: 5px; }

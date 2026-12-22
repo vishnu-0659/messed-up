@@ -55,8 +55,8 @@ window.Scenes3D = (() => {
     } catch {
       return null;
     }
-    const w = Math.max(260, container.clientWidth || 540);
-    const h = Math.max(180, container.clientHeight || 250);
+    const w = Math.max(280, container.clientWidth || window.innerWidth);
+    const h = Math.max(200, container.clientHeight || window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h);
     renderer.shadowMap.enabled = true;
@@ -260,9 +260,9 @@ window.Scenes3D = (() => {
     const { renderer, w, h } = setup;
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(35, w / h, 0.1, 60);
-    camera.position.set(0.3, 3.2, 6.2);
-    camera.lookAt(0.15, 1.15, -0.3);
+    const camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 60);
+    camera.position.set(0.35, 3.0, 6.9);
+    camera.lookAt(0.15, 0.95, -0.35);
 
     // Ambient + moonlight + dynamic burner light!
     scene.add(new THREE.AmbientLight(0xdbeafe, 0.52));
@@ -446,64 +446,112 @@ window.Scenes3D = (() => {
     let last = performance.now();
     let puffCd = 0;
 
-    function toss() {
-      tossAnim = 0.55;
-      foodMeshes.forEach((f, i) => {
-        f.vy = 3.8 + Math.random() * 0.7;
-        f.rotV = (i % 2 === 0 ? 1 : -1) * (8 + Math.random() * 4);
-      });
-      for (let i = 0; i < 4; i++) spawnPuff(0xffedd5, 0.11, 0.5);
+    // Sizzling golden sparks burst around the pan!
+    const sparks = [];
+    function spawnSparks(count = 10, color = 0xfde047) {
+      for (let i = 0; i < count; i++) {
+        const sp = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.055 + Math.random() * 0.04, 0),
+          mat(color, { emissive: color, emissiveIntensity: 1.0 })
+        );
+        sp.position.set(0.45 + (Math.random() - 0.5) * 0.55, 1.28, -0.1 + (Math.random() - 0.5) * 0.45);
+        scene.add(sp);
+        sparks.push({
+          mesh: sp,
+          vx: (Math.random() - 0.5) * 2.8,
+          vy: 2.2 + Math.random() * 2.4,
+          vz: (Math.random() - 0.5) * 2.2,
+          life: 0.55 + Math.random() * 0.35,
+        });
+      }
     }
+
+    function toss() {
+      tossAnim = 0.62;
+      foodMeshes.forEach((f, i) => {
+        f.vy = 4.5 + Math.random() * 1.1;
+        f.rotV = (i % 2 === 0 ? 1 : -1) * (10 + Math.random() * 6);
+      });
+      spawnSparks(12, 0xffca3a);
+      for (let i = 0; i < 6; i++) spawnPuff(0xffedd5, 0.13, 0.6);
+    }
+
+    let camKick = 0;
 
     function animate(now) {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       t += dt;
+      if (camKick > 0) camKick = Math.max(0, camKick - dt * 2.4);
 
-      // Subtle cinematic sway
-      camera.position.x = 0.28 + Math.sin(t * 0.55) * 0.22;
-      camera.lookAt(0.15, 1.18, -0.35);
+      // All-out cinematic camera sway + dynamic zoom during heat/toss!
+      const targetZ = mode === "heat" ? 5.65 : mode === "done" ? 6.0 : 6.95;
+      const targetY = mode === "heat" ? 2.55 : 2.95;
+      camera.position.z += (targetZ - camera.position.z) * Math.min(1, dt * 4);
+      camera.position.y += (targetY - camera.position.y) * Math.min(1, dt * 4);
+      camera.position.x = 0.32 + Math.sin(t * 0.55) * 0.48 + (Math.random() - 0.5) * camKick * 0.25;
+      camera.lookAt(0.15, 0.92 + (tossAnim > 0 ? 0.22 : 0), -0.35);
 
       // Flame intensity reacts to heat level + toss!
-      const flare = tossAnim > 0 ? 1.55 : 0.65 + heatLevel * 1.15;
-      flameLight.intensity = flare * (1.8 + Math.sin(t * 18) * 0.45);
+      const flare = tossAnim > 0 ? 1.85 : 0.7 + heatLevel * 1.35;
+      flameLight.intensity = flare * (2.0 + Math.sin(t * 20) * 0.55);
       flameLight.color.setHex(mode === "done" && resultQuality === "burnt" ? 0xef4444 : heatLevel > 0.78 ? 0xff4d1a : 0xff9f2e);
       flames.forEach((fl, i) => {
-        fl.scale.set(1, flare * (0.75 + 0.35 * Math.sin(t * 16 + i * 1.3)), 1);
-        fl.rotation.z = Math.sin(t * 11 + i) * 0.15;
+        fl.scale.set(1 + (tossAnim > 0 ? 0.2 : 0), flare * (0.8 + 0.42 * Math.sin(t * 19 + i * 1.3)), 1);
+        fl.rotation.z = Math.sin(t * 13 + i) * 0.2;
       });
 
       // Pan toss motion
       if (tossAnim > 0) {
         tossAnim = Math.max(0, tossAnim - dt);
-        const p = Math.sin((tossAnim / 0.55) * Math.PI);
-        panPivot.rotation.z = p * 0.34;
-        panPivot.position.y = 1.18 + p * 0.24;
-        chef.armR.rotation.x = -1.1 - p * 0.45;
+        const p = Math.sin((tossAnim / 0.62) * Math.PI);
+        panPivot.rotation.z = p * 0.42;
+        panPivot.position.y = 1.18 + p * 0.32;
+        chef.armR.rotation.x = -1.1 - p * 0.6;
+        chef.headGroup.rotation.x = -p * 0.22;
       } else {
-        panPivot.rotation.z = Math.sin(t * 4) * (0.015 + heatLevel * 0.02);
+        panPivot.rotation.z = Math.sin(t * 4.5) * (0.018 + heatLevel * 0.025);
         panPivot.position.y = 1.18;
-        chef.armR.rotation.x = -1.1 + Math.sin(t * 2.5) * 0.04;
+        chef.armR.rotation.x = -1.1 + Math.sin(t * 2.5) * 0.05;
+        chef.headGroup.rotation.x = 0;
       }
 
       // Food toss physics
       foodMeshes.forEach((f) => {
         if (f.y > 1.28 || f.vy !== 0) {
           f.y += f.vy * dt;
-          f.vy -= 11.5 * dt;
+          f.vy -= 11.2 * dt;
           f.mesh.rotation.x += f.rotV * dt;
-          f.mesh.rotation.z += f.rotV * 0.5 * dt;
+          f.mesh.rotation.z += f.rotV * 0.6 * dt;
           if (f.y <= 1.28) {
             f.y = 1.28;
             f.vy = 0;
             f.rotV = 0;
+            spawnSparks(5, 0xfbbf24);
             f.mesh.rotation.set(0, f.mesh.rotation.y, 0);
           }
         } else if (mode === "heat" || mode === "cooking") {
-          f.y = 1.28 + Math.abs(Math.sin(t * 14 + f.phase)) * 0.035;
+          f.y = 1.28 + Math.abs(Math.sin(t * 15 + f.phase)) * 0.045;
+          if (Math.random() < dt * heatLevel * 6) spawnSparks(1, 0xffa500);
         }
         f.mesh.position.set(f.bx, f.y, f.bz);
       });
+
+      // Sparks physics
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const sp = sparks[i];
+        sp.life -= dt;
+        sp.mesh.position.x += sp.vx * dt;
+        sp.mesh.position.y += sp.vy * dt;
+        sp.mesh.position.z += sp.vz * dt;
+        sp.vy -= 8.5 * dt;
+        sp.mesh.rotation.x += dt * 7;
+        sp.mesh.scale.setScalar(Math.max(0.01, sp.life * 1.4));
+        if (sp.life <= 0) {
+          scene.remove(sp.mesh);
+          sparks.splice(i, 1);
+        }
+      }
 
       // Steam / smoke / celebration puffs
       puffCd -= dt;
@@ -566,11 +614,14 @@ window.Scenes3D = (() => {
         resultQuality = quality;
         if (m === "heat") { toss(); }
         if (m === "done" && quality === "perfect") {
-          for (let i = 0; i < 10; i++) spawnPuff(i % 2 ? 0xfacc15 : 0x4ad6a8, 0.12, 0.9);
+          spawnSparks(22, 0xfacc15);
+          spawnSparks(14, 0x4ad6a8);
+          for (let i = 0; i < 12; i++) spawnPuff(i % 2 ? 0xfacc15 : 0x4ad6a8, 0.14, 1.1);
           toss();
         }
         if (m === "done" && quality === "burnt") {
-          for (let i = 0; i < 8; i++) spawnPuff(0x334155, 0.24, 0.7);
+          camKick = 0.85;
+          for (let i = 0; i < 12; i++) spawnPuff(0x283141, 0.28, 0.85);
         }
       },
     };
@@ -586,9 +637,9 @@ window.Scenes3D = (() => {
     const { renderer, w, h } = setup;
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(34, w / h, 0.1, 50);
-    camera.position.set(0, 2.0, 4.9);
-    camera.lookAt(0, 1.05, 0);
+    const camera = new THREE.PerspectiveCamera(38, w / h, 0.1, 50);
+    camera.position.set(0, 1.9, 5.4);
+    camera.lookAt(0, 0.85, 0);
 
     const themes = {
       arjun: {
@@ -772,8 +823,14 @@ window.Scenes3D = (() => {
         }
       }
 
-      camera.position.x = Math.sin(t * 0.45) * 0.16;
-      camera.lookAt(-0.15, 1.05, 0);
+      // All-out cinematic reaction camera zoom + blinking!
+      const blink = Math.sin(t * 2.1) > 0.97 ? 0.15 : 1;
+      npc.eyeL.scale.y = blink;
+      npc.eyeR.scale.y = blink;
+      const targetZ = mood === "angry" ? 4.35 : mood === "happy" ? 4.75 : mood === "shocked" ? 4.55 : 5.45;
+      camera.position.z += (targetZ - camera.position.z) * Math.min(1, dt * 4.5);
+      camera.position.x = Math.sin(t * 0.5) * 0.32 + (mood === "angry" ? (Math.random() - 0.5) * 0.09 : 0);
+      camera.lookAt(-0.1, mood === "happy" ? 1.02 : 0.82, 0);
       renderer.render(scene, camera);
       rafId = requestAnimationFrame(animate);
     }

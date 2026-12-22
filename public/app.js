@@ -314,6 +314,7 @@
     state.arjunStashDone = false;
     state.kabirDeskDone = false;
     state.favorsDone = {};
+    window.HostelWorld.calmNpcs();
     // Restock roommates every night so late runs NEVER softlock!
     state.npcs.arjun.stock = pickRandom(["eggs", "oats", "banana", "peanut_butter", "milk"], 3);
     state.npcs.kabir.stock = pickRandom(["maggi", "coffee", "cheese", "chips", "biscuits"], 3);
@@ -398,6 +399,8 @@
     $("controls-hint").classList.remove("hidden");
     closeModal();
     window.HostelWorld.resetPlayer();
+    window.HostelWorld.calmNpcs();
+    window.HostelWorld.setPlayerSafe(false);
     window.HostelWorld.setFrozen(false);
     updateHUD();
     startTimer();
@@ -411,11 +414,15 @@
     }
   }
 
-  function openModal(html) {
+  function openModal(html, opts = {}) {
     modalOpen = true;
     window.HostelWorld.setFrozen(true);
+    window.HostelWorld.setPlayerSafe(Boolean(opts.safe));
+    $("modal-overlay").classList.toggle("fs-mode", Boolean(opts.fullscreen));
+    $("modal-card").classList.toggle("fullscreen-3d", Boolean(opts.fullscreen));
     $("modal-body").innerHTML = html;
     $("modal-overlay").classList.remove("hidden");
+    syncInteractPrompt();
   }
 
   let activeZone = null;
@@ -441,6 +448,9 @@
     modalOpen = false;
     cancelAnimationFrame(heatRaf);
     window.Scenes3D?.unmount();
+    window.HostelWorld.setPlayerSafe(false);
+    $("modal-overlay").classList.remove("fs-mode");
+    $("modal-card").classList.remove("fullscreen-3d");
     $("modal-overlay").classList.add("hidden");
     $("interact-btn").blur();
     if (state && state.active) window.HostelWorld.setFrozen(false);
@@ -504,12 +514,13 @@
             closeModal();
             return;
           }
-          // Sneaky theft succeeded — roommate may notice later!
-          state.inventory.push({ id: slot.id, stolen: true });
+          // Sneaky theft succeeded — mark owner missing so they go AMOK when checking!
+          state.inventory.push({ id: slot.id, stolen: true, stolenFrom: slot.owner });
+          window.HostelWorld.markItemMissing(slot.owner);
           ownerNpc.memory.push(`Suspiciously lost ${ING[slot.id].name} (Day ${state.day})`);
           ownerNpc.trust = Math.max(0, ownerNpc.trust - 8);
           window.SoundFX.pickup();
-          toast(`🥷 Swiped ${ownerNpc.name}'s ${ING[slot.id].name}! Don't spill the masala.`, "good");
+          toast(`Swiped ${ownerNpc.name}'s ${ING[slot.id].name}! Don't hit their light!`, "good");
         } else {
           state.inventory.push({ id: slot.id, stolen: false });
           window.SoundFX.pickup();
@@ -660,18 +671,16 @@
     const sweetStart = 46 + Math.floor(Math.random() * 14);
     const sweetWidth = 18;
 
-    // Mount persistent 3D low-poly kitchen diorama once (no flicker on click!)
+    // Mount FULL-SCREEN 3D low-poly kitchen diorama once (safe from searches while cooking!)
     openModal(`
-      <div class="modal-header">
+      <div class="scene3d-fullscreen" id="kitchen-3d-stage"></div>
+      <div class="fs-header">
         <div class="modal-icon">🍳</div>
-        <div><h2>Induction Stove</h2><div class="modal-sub">Pick 3 items, toss the pan, nail the heat!</div></div>
+        <div><h2>Induction Stove</h2><div class="modal-sub">Safe while cooking &bull; Pick 3 items &amp; toss the pan!</div></div>
       </div>
-      <div class="scene3d-box" id="kitchen-3d-wrap">
-        <div id="kitchen-3d-stage" style="width:100%;height:100%;"></div>
-        <button class="scene3d-overlay-btn" id="btn-3d-toss" type="button">TOSS PAN</button>
-      </div>
-      <div id="stove-ui"></div>
-    `);
+      <button class="scene3d-toss-btn" id="btn-3d-toss" type="button">TOSS PAN</button>
+      <div class="fs-bottom-dock" id="stove-ui"></div>
+    `, { fullscreen: true, safe: true });
     const kitchen3d = window.Scenes3D?.mountKitchen($("kitchen-3d-stage"), []);
     const doToss = () => { window.SoundFX.sizzle(); kitchen3d?.toss(); };
     $("btn-3d-toss")?.addEventListener("click", doToss);
@@ -908,17 +917,15 @@
           ? "Deploying at 1 AM. Make it quick — trade, borrow, or leave."
           : "Yes beta? Be polite and I might share extra dal or rice.";
 
-    // Mount persistent 3D low-poly roommate diorama once!
+    // Mount FULL-SCREEN 3D low-poly roommate diorama once!
     openModal(`
-      <div class="modal-header">
+      <div class="scene3d-fullscreen" id="npc-3d-stage"></div>
+      <div class="fs-header">
         <div class="modal-icon">${npc.emoji}</div>
         <div><h2>${npc.name}</h2><div class="modal-sub">${npc.role} &bull; Remembers your past moves</div></div>
       </div>
-      <div class="scene3d-box npc-box">
-        <div id="npc-3d-stage" style="width:100%;height:100%;"></div>
-      </div>
-      <div id="npc-ui"></div>
-    `);
+      <div class="fs-bottom-dock" id="npc-ui"></div>
+    `, { fullscreen: true, safe: npcId === "aunty" });
     const npc3d = window.Scenes3D?.mountNPC($("npc-3d-stage"), npcId, npc.trust);
 
     function renderNpcModal(busy = false) {
@@ -1129,11 +1136,12 @@
         toast(`Caught by ${a.name}! -12 Rep.`, "bad");
       } else {
         const loot = Math.random() < 0.5 ? "oats" : "banana";
-        state.inventory.push({ id: loot, stolen: true });
+        state.inventory.push({ id: loot, stolen: true, stolenFrom: "arjun" });
+        window.HostelWorld.markItemMissing("arjun");
         a.trust = Math.max(0, a.trust - 6);
         a.memory.push(`Gym stash felt lighter (Day ${state.day})`);
         window.SoundFX.pickup();
-        toast(`Snagged ${ING[loot].name} from ${a.name}'s gym bag!`, "good");
+        toast(`Snagged ${ING[loot].name} from ${a.name}! Run before he checks!`, "good");
       }
       updateHUD();
       closeModal();
@@ -1182,11 +1190,12 @@
         toast(`Caught by ${k.name}! -12 Rep.`, "bad");
       } else {
         const loot = Math.random() < 0.5 ? "coffee" : "maggi";
-        state.inventory.push({ id: loot, stolen: true });
+        state.inventory.push({ id: loot, stolen: true, stolenFrom: "kabir" });
+        window.HostelWorld.markItemMissing("kabir");
         k.trust = Math.max(0, k.trust - 6);
         k.memory.push(`Drawer snack vanished (Day ${state.day})`);
         window.SoundFX.pickup();
-        toast(`Swiped ${ING[loot].name} from ${k.name}'s drawer!`, "good");
+        toast(`Swiped ${ING[loot].name} from ${k.name}! Stay out of his light!`, "good");
       }
       updateHUD();
       closeModal();
@@ -1338,6 +1347,45 @@
     window.HostelWorld.init($("game-canvas"), {
       onInteract: handleInteract,
       onNearestChange: syncInteractPrompt,
+      onMissingDiscovered: (npcId) => {
+        if (!state?.active) return;
+        const n = state.npcs[npcId];
+        window.SoundFX.caught();
+        window.HostelWorld.triggerShake(7, 0.3);
+        toast(`${n.name} found stuff missing — searching EVERY room!`, "bad");
+      },
+      onCaughtSearch: (npcId) => {
+        if (!state?.active || modalOpen) return;
+        const n = state.npcs[npcId];
+        const stolenIdx = state.inventory.findIndex((it) => it.stolen && it.stolenFrom === npcId);
+        if (stolenIdx >= 0) {
+          const item = state.inventory.splice(stolenIdx, 1)[0];
+          state.caught += 1;
+          n.trust = Math.max(0, n.trust - 18);
+          n.memory.push(`Searched & caught with ${ING[item.id].name} (Day ${state.day})`);
+          window.SoundFX.caught();
+          window.HostelWorld.triggerShake(12, 0.45);
+          window.HostelWorld.alertNpc(npcId, `GOTCHA! That's my ${ING[item.id].name}!`);
+          applyStats({ dignity: -15, score: -25 });
+          toast(`CAUGHT! ${n.name} searched you & took ${ING[item.id].name}! (-25 PT, -18T)`, "bad");
+        } else {
+          // Clean pockets! Just a funny tense pat-down.
+          window.HostelWorld.showBubble(npcId, "Hmm... pockets look clean. Don't try it.");
+          toast(`${n.name} checked your pockets — clean this time!`, "");
+        }
+      },
+      onAmokChange: (amokName, safe) => {
+        const ab = $("amok-banner");
+        const sp = $("safe-pill");
+        if (!ab || !sp) return;
+        if (amokName && state?.active) {
+          ab.textContent = `${amokName.toUpperCase()} IS SEARCHING EVERY ROOM!`;
+          ab.classList.remove("hidden");
+        } else {
+          ab.classList.add("hidden");
+        }
+        sp.classList.toggle("hidden", !safe || !state?.active);
+      },
     });
 
     $("interact-btn").addEventListener("click", () => {

@@ -9,7 +9,10 @@ window.HostelWorld = (() => {
   let time = 0;
   let onInteract = null;
   let onNearestChange = null;
-  let onCaughtCheck = null;
+  let onCaughtSearch = null;
+  let onMissingDiscovered = null;
+  let onAmokChange = null;
+  let playerSafe = false;
   let frozen = true;
 
   const keys = {};
@@ -89,10 +92,10 @@ window.HostelWorld = (() => {
       speed: 74,
       trust: 55,
       route: [
-        { x: 165, y: 132, wait: 3.2 },
+        { x: 165, y: 132, wait: 3.2, room: "arjun" },
         { x: 172, y: 256, wait: 2.0 },
         { x: 372, y: 248, wait: 2.6 },
-        { x: 455, y: 162, wait: 2.8 }, // checks fridge!
+        { x: 455, y: 162, wait: 2.8, room: "fridge" }, // checks fridge!
         { x: 350, y: 258, wait: 1.5 },
         { x: 172, y: 250, wait: 1.2 },
       ],
@@ -101,6 +104,12 @@ window.HostelWorld = (() => {
       bubble: "",
       bubbleTimer: 0,
       alertTimer: 0,
+      alertState: "patrol", // patrol | amok | chase
+      amokTimer: 0,
+      missingFlag: false,
+      searchIdx: 0,
+      searchCooldown: 0,
+      baseSpeed: 74,
     },
     {
       id: "kabir",
@@ -114,10 +123,10 @@ window.HostelWorld = (() => {
       speed: 68,
       trust: 55,
       route: [
-        { x: 785, y: 136, wait: 3.6 },
+        { x: 785, y: 136, wait: 3.6, room: "kabir" },
         { x: 786, y: 262, wait: 1.6 },
         { x: 560, y: 252, wait: 2.4 },
-        { x: 512, y: 164, wait: 2.6 }, // checks fridge!
+        { x: 512, y: 164, wait: 2.6, room: "fridge" }, // checks fridge!
         { x: 600, y: 262, wait: 1.4 },
         { x: 786, y: 256, wait: 1.2 },
       ],
@@ -126,6 +135,12 @@ window.HostelWorld = (() => {
       bubble: "",
       bubbleTimer: 0,
       alertTimer: 0,
+      alertState: "patrol",
+      amokTimer: 0,
+      missingFlag: false,
+      searchIdx: 0,
+      searchCooldown: 0,
+      baseSpeed: 68,
     },
     {
       id: "aunty",
@@ -210,6 +225,55 @@ window.HostelWorld = (() => {
     return null;
   }
 
+  // Doorway-safe amok loop that visits EVERY room in the hostel!
+  const AMOK_LOOP = [
+    { x: 172, y: 252 }, // Corridor West
+    { x: 172, y: 145 }, // Arjun's Room
+    { x: 172, y: 252 }, // Corridor West
+    { x: 238, y: 278 }, // Outside Your Room
+    { x: 238, y: 405 }, // Inside Your Room!
+    { x: 238, y: 278 }, // Back to corridor
+    { x: 480, y: 268 }, // Center corridor
+    { x: 480, y: 158 }, // Common Fridge
+    { x: 480, y: 398 }, // Wing Kirana
+    { x: 480, y: 268 }, // Center corridor
+    { x: 728, y: 268 }, // Outside Mess
+    { x: 785, y: 260 }, // Corridor East
+    { x: 785, y: 145 }, // Kabir's Room!
+    { x: 785, y: 260 }, // Back to corridor
+  ];
+
+  function isPlayerInSafeZone() {
+    if (playerSafe) return true;
+    // Inside Mess Hall (protected by Mess Aunty!)
+    return player.x > 625 && player.y > 338;
+  }
+
+  function pointInCone(npc, tx, ty, range = 148, halfAngle = 0.52) {
+    const dx = tx - npc.x;
+    const dy = ty - npc.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > range) return false;
+    if (dist < 22) return true;
+    const angTo = Math.atan2(dy, dx);
+    const lookAng = Math.atan2(npc.fy || 1, npc.fx || 0);
+    let diff = angTo - lookAng;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    if (Math.abs(diff) > halfAngle) return false;
+    // Simple 4-sample wall occlusion so concrete walls hide you!
+    const roomWalls = walls.slice(0, 16);
+    for (let s = 1; s <= 4; s++) {
+      const f = s / 5;
+      const sx = npc.x + dx * f;
+      const sy = npc.y + dy * f;
+      if (roomWalls.some((w) => sx >= w.x && sx <= w.x + w.w && sy >= w.y && sy <= w.y + w.h)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   function update(dt) {
     time += dt;
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
@@ -254,26 +318,103 @@ window.HostelWorld = (() => {
       if (f.life <= 0) floaters.splice(i, 1);
     }
 
-    // Update NPCs (patrol even on title screen for living world!)
+    // Update NPCs (patrol, discover missing items, run AMOK into every room, and chase!)
+    let anyAmokName = "";
     for (const npc of npcs) {
       if (npc.bubbleTimer > 0) npc.bubbleTimer -= dt;
       if (npc.alertTimer > 0) npc.alertTimer -= dt;
-      const target = npc.route[npc.wp];
-      const dx = target.x - npc.x;
-      const dy = target.y - npc.y;
-      const d = Math.hypot(dx, dy);
-      if (d < 6) {
-        npc.wait -= dt;
-        if (npc.wait <= 0) {
-          npc.wp = (npc.wp + 1) % npc.route.length;
-          npc.wait = npc.route[npc.wp].wait;
+      if (npc.searchCooldown > 0) npc.searchCooldown -= dt;
+
+      if (npc.id !== "aunty") {
+        // Check vision cone hitting player!
+        const seesPlayer = !frozen && !isPlayerInSafeZone() && npc.searchCooldown <= 0 &&
+          pointInCone(npc, player.x, player.y, npc.alertState === "amok" || npc.alertState === "chase" ? 175 : 148, 0.54);
+
+        if (seesPlayer && onCaughtSearch) {
+          if (npc.alertState === "amok" || npc.alertState === "chase") {
+            npc.alertState = "chase";
+            npc.alertTimer = 1.6;
+          } else {
+            // Even on normal patrol, hitting the light triggers a pocket check!
+            npc.alertState = "chase";
+            npc.alertTimer = 1.4;
+            npc.bubble = "Hold on... what's in your pocket?!";
+            npc.bubbleTimer = 1.8;
+          }
         }
-      } else if (!frozen || Math.random() < 0.7) {
-        const vx = (dx / d) * npc.speed * dt;
-        const vy = (dy / d) * npc.speed * dt;
-        npc.fx = dx / d;
-        npc.fy = dy / d;
-        resolveMove(npc, vx, vy);
+
+        // Countdown amok duration
+        if (npc.alertState === "amok") {
+          npc.amokTimer -= dt;
+          if (npc.amokTimer <= 0) {
+            npc.alertState = "patrol";
+            npc.speed = npc.baseSpeed;
+          }
+        }
+      }
+
+      if (npc.id !== "aunty" && npc.alertState === "chase" && !frozen && !isPlayerInSafeZone()) {
+        anyAmokName = npc.name;
+        const dx = player.x - npc.x;
+        const dy = player.y - npc.y;
+        const d = Math.hypot(dx, dy);
+        npc.fx = dx / (d || 1);
+        npc.fy = dy / (d || 1);
+        resolveMove(npc, npc.fx * 145 * dt, npc.fy * 145 * dt);
+        if (d < 34 && npc.searchCooldown <= 0) {
+          npc.searchCooldown = 4.2;
+          npc.alertState = npc.amokTimer > 0 ? "amok" : "patrol";
+          npc.speed = npc.amokTimer > 0 ? 128 : npc.baseSpeed;
+          if (onCaughtSearch) onCaughtSearch(npc.id);
+        }
+        // Keep NPC interaction zone synced
+        const z = zones.find((zz) => zz.id === npc.id);
+        if (z) { z.x = npc.x; z.y = npc.y; }
+        continue;
+      }
+
+      if (npc.id !== "aunty" && npc.alertState === "amok") {
+        anyAmokName = npc.name;
+        npc.speed = 128;
+        const target = AMOK_LOOP[npc.searchIdx % AMOK_LOOP.length];
+        const dx = target.x - npc.x;
+        const dy = target.y - npc.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 12) {
+          npc.searchIdx = (npc.searchIdx + 1) % AMOK_LOOP.length;
+        } else {
+          npc.fx = dx / d;
+          npc.fy = dy / d;
+          resolveMove(npc, npc.fx * npc.speed * dt, npc.fy * npc.speed * dt);
+        }
+      } else {
+        const target = npc.route[npc.wp];
+        const dx = target.x - npc.x;
+        const dy = target.y - npc.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 6) {
+          if (npc.missingFlag && (target.room === npc.id || target.room === "fridge") && !frozen) {
+            npc.missingFlag = false;
+            npc.alertState = "amok";
+            npc.amokTimer = 18;
+            npc.alertTimer = 3.0;
+            npc.searchIdx = npc.id === "arjun" ? 0 : 11;
+            npc.bubble = "HEY!! MY STUFF IS MISSING!!";
+            npc.bubbleTimer = 3.6;
+            if (onMissingDiscovered) onMissingDiscovered(npc.id);
+          }
+          npc.wait -= dt;
+          if (npc.wait <= 0) {
+            npc.wp = (npc.wp + 1) % npc.route.length;
+            npc.wait = npc.route[npc.wp].wait;
+          }
+        } else if (!frozen || Math.random() < 0.7) {
+          const vx = (dx / d) * npc.speed * dt;
+          const vy = (dy / d) * npc.speed * dt;
+          npc.fx = dx / d;
+          npc.fy = dy / d;
+          resolveMove(npc, vx, vy);
+        }
       }
 
       // Keep NPC interaction zones synced with live NPC positions!
@@ -283,6 +424,8 @@ window.HostelWorld = (() => {
         z.y = npc.y;
       }
     }
+
+    if (onAmokChange) onAmokChange(anyAmokName, isPlayerInSafeZone());
 
     if (frozen) return;
 
@@ -341,7 +484,7 @@ window.HostelWorld = (() => {
       if (onNearestChange) onNearestChange(nearestZone);
     }
 
-    if (onCaughtCheck) onCaughtCheck();
+    // Notice stale callback call removed (handled directly in NPC loop)
   }
 
   function drawFloorTile(x, y, w, h, c1, c2, size = 32) {
@@ -394,16 +537,24 @@ window.HostelWorld = (() => {
     ctx.ellipse(ch.x, ch.y + 11, 13, 6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Subtle vision cone for patrolling roommates
+    // Subtle vision cone for patrolling roommates (flashes bright red when AMOK/chasing!)
     if (!isPlayer && ch.id !== "aunty") {
+      const hunting = ch.alertState === "amok" || ch.alertState === "chase";
+      const range = hunting ? 172 : 148;
       const angle = Math.atan2(ch.fy || 1, ch.fx || 0);
-      const grad = ctx.createRadialGradient(ch.x, ch.y, 10, ch.x, ch.y, 135);
-      grad.addColorStop(0, "rgba(251, 113, 133, 0.22)");
-      grad.addColorStop(1, "rgba(251, 113, 133, 0)");
+      const grad = ctx.createRadialGradient(ch.x, ch.y, 10, ch.x, ch.y, range);
+      if (hunting) {
+        const pulse = 0.34 + Math.sin(time * 16) * 0.12;
+        grad.addColorStop(0, `rgba(255, 55, 72, ${pulse})`);
+        grad.addColorStop(1, "rgba(255, 55, 72, 0)");
+      } else {
+        grad.addColorStop(0, "rgba(255, 198, 70, 0.25)");
+        grad.addColorStop(1, "rgba(255, 113, 133, 0)");
+      }
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.moveTo(ch.x, ch.y);
-      ctx.arc(ch.x, ch.y, 135, angle - 0.45, angle + 0.45);
+      ctx.arc(ch.x, ch.y, range, angle - 0.54, angle + 0.54);
       ctx.closePath();
       ctx.fill();
     }
@@ -718,7 +869,9 @@ window.HostelWorld = (() => {
     ctx = c.getContext("2d");
     onInteract = callbacks.onInteract || null;
     onNearestChange = callbacks.onNearestChange || null;
-    onCaughtCheck = callbacks.onCaughtCheck || null;
+    onCaughtSearch = callbacks.onCaughtSearch || null;
+    onMissingDiscovered = callbacks.onMissingDiscovered || null;
+    onAmokChange = callbacks.onAmokChange || null;
 
     window.addEventListener("keydown", (e) => {
       if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
@@ -810,6 +963,20 @@ window.HostelWorld = (() => {
       if (id === "kabir") return npc.x > 665 && npc.y < 205;
       return false;
     },
+    markItemMissing(id) {
+      const npc = npcs.find((n) => n.id === id);
+      if (npc) npc.missingFlag = true;
+    },
+    calmNpcs() {
+      for (const npc of npcs) {
+        npc.alertState = "patrol";
+        npc.amokTimer = 0;
+        npc.missingFlag = false;
+        npc.searchCooldown = 0;
+        npc.speed = npc.baseSpeed || npc.speed;
+      }
+    },
+    setPlayerSafe(v) { playerSafe = v; },
     alertNpc(id, text) {
       const npc = npcs.find((n) => n.id === id);
       if (!npc) return;
