@@ -1296,6 +1296,7 @@
 
   function backToMenu() {
     clearInterval(timerHandle);
+    window.SoundFX.setMusicMood("chill");
     state = null;
     closeModal();
     $("gameover-overlay").classList.add("hidden");
@@ -1379,6 +1380,8 @@
       onAmokChange: (amokName, safe) => {
         const ab = $("amok-banner");
         const sp = $("safe-pill");
+        const chasing = Boolean(amokName && state?.active && !safe && !modalOpen);
+        window.SoundFX.setMusicMood(chasing ? "chase" : "chill");
         if (!ab || !sp) return;
         if (amokName && state?.active) {
           ab.textContent = `${amokName.toUpperCase()} IS SEARCHING EVERY ROOM!`;

@@ -6,6 +6,8 @@ window.SoundFX = (() => {
   let musicTimer = null;
   let masterGain = null;
   let musicGain = null;
+  let warmLP = null;
+  let musicMood = "chill"; // "chill" | "chase"
   let stepIdx = 0;
 
   function ensure() {
@@ -19,7 +21,7 @@ window.SoundFX = (() => {
 
       musicGain = ctx.createGain();
       musicGain.gain.value = 0.36; // sits warmly underneath SFX & demo voice-over
-      const warmLP = ctx.createBiquadFilter();
+      warmLP = ctx.createBiquadFilter();
       warmLP.type = "lowpass";
       warmLP.frequency.value = 1450;
       musicGain.connect(warmLP);
@@ -180,8 +182,83 @@ window.SoundFX = (() => {
     osc.stop(t + 0.95);
   }
 
+  // ---------------- Dynamic Stealth-Chase Music (152 BPM) ----------------
+  const CHASE_BASS = [
+    146.83, 146.83, 155.56, 146.83, 174.61, 146.83, 138.59, 130.81,
+    146.83, 146.83, 155.56, 174.61, 185.00, 174.61, 155.56, 138.59,
+  ];
+  const CHASE_STABS = [
+    [293.66, 311.13], [293.66, 349.23], [277.18, 349.23], [293.66, 440.00],
+  ];
+
+  function playKick(delay = 0) {
+    const c = ensure();
+    if (!c || !musicGain) return;
+    const t = c.currentTime + delay;
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(128, t);
+    osc.frequency.exponentialRampToValueAtTime(42, t + 0.14);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.32, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+    osc.connect(g);
+    g.connect(musicGain);
+    osc.start(t);
+    osc.stop(t + 0.22);
+  }
+
+  function playChaseBass(freq) {
+    const c = ensure();
+    if (!c || !musicGain) return;
+    const t = c.currentTime;
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(freq / 2, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.13, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
+    osc.connect(g);
+    g.connect(musicGain);
+    osc.start(t);
+    osc.stop(t + 0.19);
+  }
+
+  function playChaseStab(freqs) {
+    const c = ensure();
+    if (!c || !musicGain) return;
+    const t = c.currentTime;
+    freqs.forEach((f) => {
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = "square";
+      osc.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.04, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+      osc.connect(g);
+      g.connect(musicGain);
+      osc.start(t);
+      osc.stop(t + 0.17);
+    });
+  }
+
   function tickMusic() {
     if (muted || !musicRunning) return;
+    if (musicMood === "chase") {
+      // 152 BPM eighth-note heartbeat panic groove!
+      const s = stepIdx % 16;
+      playChaseBass(CHASE_BASS[s]);
+      if (s % 4 === 0) playKick(0); // heavy heartbeat!
+      if (s % 4 === 1) playKick(0.02); // double thump-thump
+      if (s % 2 === 1) playBrush(s % 4 === 3, 0); // ticking tension hat
+      if (s % 4 === 0) playChaseStab(CHASE_STABS[Math.floor(s / 4)]);
+      stepIdx = (stepIdx + 1) % 16;
+      return;
+    }
+
     const bar = Math.floor(stepIdx / 4) % 4;
     const beat = stepIdx % 4;
     const beatSec = 60 / 86;
@@ -206,12 +283,36 @@ window.SoundFX = (() => {
     stepIdx = (stepIdx + 1) % 16;
   }
 
+  function rescheduleMusic() {
+    if (musicTimer) clearInterval(musicTimer);
+    if (!musicRunning) return;
+    const intervalMs = musicMood === "chase" ? Math.round((60 / 152) * 500) : Math.round((60 / 86) * 1000);
+    musicTimer = setInterval(tickMusic, intervalMs);
+  }
+
+  function setMusicMood(mood) {
+    const next = mood === "chase" ? "chase" : "chill";
+    if (musicMood === next) return;
+    musicMood = next;
+    stepIdx = 0;
+    if (warmLP && ctx) {
+      warmLP.frequency.setTargetAtTime(next === "chase" ? 2800 : 1450, ctx.currentTime, 0.12);
+    }
+    if (musicGain && ctx) {
+      musicGain.gain.setTargetAtTime(next === "chase" ? 0.44 : 0.36, ctx.currentTime, 0.12);
+    }
+    if (musicRunning) {
+      tickMusic();
+      rescheduleMusic();
+    }
+  }
+
   function startMusic() {
     if (musicRunning) return;
     ensure();
     musicRunning = true;
     tickMusic();
-    musicTimer = setInterval(tickMusic, Math.round((60 / 86) * 1000));
+    rescheduleMusic();
   }
 
   function stopMusic() {
@@ -225,6 +326,7 @@ window.SoundFX = (() => {
   return {
     startMusic,
     stopMusic,
+    setMusicMood,
     toggleMute() {
       muted = !muted;
       if (masterGain && ctx) {
