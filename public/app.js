@@ -370,6 +370,7 @@
 
   async function startGame(mode) {
     window.SoundFX.click();
+    window.SoundFX.startMusic();
     let dailySeed = null;
     if (mode === "daily") {
       toast("✨ Generating today's AI Daily Fridge…");
@@ -1333,6 +1334,7 @@
 
     $("btn-hero-play").addEventListener("click", () => {
       window.SoundFX.click();
+      window.SoundFX.startMusic();
       $("title-overlay").classList.add("hidden");
       $("mode-overlay").classList.remove("hidden");
       window.TitleArt?.stop();
