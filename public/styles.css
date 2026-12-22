@@ -661,6 +661,53 @@ button, a, select, input {
   margin-bottom: 16px;
 }
 
+.rename-wrap {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 2px dashed var(--line);
+  text-align: center;
+}
+.rename-toggle {
+  background: transparent;
+  color: var(--muted);
+  border: 1.5px dashed var(--line);
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rename-toggle:hover { color: var(--maggi); border-color: var(--maggi); }
+.rename-panel {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+  text-align: left;
+}
+.rename-panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: "Silkscreen", monospace;
+  font-size: 8.5px;
+  color: var(--muted);
+}
+.rename-panel input {
+  width: 100%;
+  background: #17131e;
+  color: var(--text);
+  border: 2px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 13px;
+}
+@media (max-width: 720px) {
+  .rename-panel { grid-template-columns: 1fr; }
+}
+
 .title-logo {
   width: 58px;
   height: 58px;

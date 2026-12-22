@@ -88,6 +88,7 @@ class CookRequest(BaseModel):
 
 class NPCRequest(BaseModel):
     npc_id: Literal["arjun", "kabir", "aunty"]
+    npc_name: str | None = Field(default=None, max_length=24)
     action: Literal["greet", "borrow", "trade", "apologize", "bluff", "custom"] = "greet"
     message: str = Field(default="", max_length=220)
     offer_item: str | None = None
@@ -659,10 +660,12 @@ async def cook_dish(req: CookRequest) -> dict[str, Any]:
 @app.post("/api/npc")
 async def interact_npc(req: NPCRequest) -> dict[str, Any]:
     fb = _fallback_npc(req)
+    default_names = {"arjun": "Arjun", "kabir": "Kabir", "aunty": "Mess Aunty"}
+    display_name = (req.npc_name or default_names[req.npc_id]).strip()[:24] or default_names[req.npc_id]
     personas = {
-        "arjun": "Arjun, loud protective hostel gym bro obsessed with protein, eggs, and gains. Uses light 'bro' slang.",
-        "kabir": "Kabir, sarcastic nocturnal CS coder running on coffee & Maggi. Uses subtle dev jokes.",
-        "aunty": "Mess Aunty, sharp Indian hostel mess manager who notices EVERYTHING but respects manners and honesty.",
+        "arjun": f"{display_name}, loud protective hostel gym bro obsessed with protein, eggs, and gains. Uses light 'bro' slang.",
+        "kabir": f"{display_name}, sarcastic nocturnal CS coder running on coffee & Maggi. Uses subtle dev jokes.",
+        "aunty": f"{display_name}, sharp Indian hostel mess manager who notices EVERYTHING but respects manners and honesty.",
     }
     valid_stock = [i for i in req.npc_stock if i in ING_BY_ID]
     valid_inv = [i for i in req.inventory if i in ING_BY_ID]

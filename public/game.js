@@ -69,8 +69,10 @@ window.HostelWorld = (() => {
     { id: "fridge", label: "Open Common Fridge", x: 480, y: 122, r: 64, color: "#38bdf8" },
     { id: "kirana", label: "Buy at Corridor Kirana", x: 480, y: 424, r: 66, color: "#34d399" },
     { id: "mess", label: "Mess Leftover Counter", x: 790, y: 414, r: 64, color: "#f59e0b" },
-    { id: "arjun", label: "Talk to Arjun (Gym Bro)", x: 165, y: 138, r: 64, color: "#fb7185", isNpc: true },
-    { id: "kabir", label: "Talk to Kabir (Coder)", x: 785, y: 142, r: 64, color: "#a78bfa", isNpc: true },
+    { id: "arjun_stash", label: "Search Gym Rack", x: 104, y: 102, r: 54, color: "#ffca3a" },
+    { id: "kabir_desk", label: "Use Dev Desk", x: 845, y: 100, r: 56, color: "#56c2ff" },
+    { id: "arjun", label: "Talk to Arjun", x: 165, y: 138, r: 64, color: "#fb7185", isNpc: true },
+    { id: "kabir", label: "Talk to Kabir", x: 785, y: 142, r: 64, color: "#a78bfa", isNpc: true },
   ];
 
   // Patrolling NPCs (step out into corridor periodically so stealth stealing matters!)
@@ -599,7 +601,8 @@ window.HostelWorld = (() => {
     ctx.fill();
     ctx.font = "20px serif";
     ctx.fillText("🏋️💪", 104, 82);
-    drawLabel("ARJUN'S ROOM", 108, 42);
+    const arjunLabel = (npcs.find((n) => n.id === "arjun")?.name || "Arjun").toUpperCase();
+    drawLabel(`${arjunLabel}'S RACK`, 108, 42);
 
     // 7. Kabir's coder desk
     ctx.fillStyle = "#1f2937";
@@ -611,7 +614,8 @@ window.HostelWorld = (() => {
     ctx.fillRect(844, 58, 48, 14);
     ctx.font = "18px serif";
     ctx.fillText("💻", 845, 86);
-    drawLabel("KABIR'S ROOM", 845, 42);
+    const kabirLabel = (npcs.find((n) => n.id === "kabir")?.name || "Kabir").toUpperCase();
+    drawLabel(`${kabirLabel}'S DESK`, 845, 42);
 
     // Room floor watermark & cozy corridor door mats
     drawLabel("YOUR ROOM", 242, 486, "rgba(0,0,0,0.28)", "rgba(255,235,200,0.55)");
@@ -789,6 +793,22 @@ window.HostelWorld = (() => {
     setNpcTrust(id, trust) {
       const npc = npcs.find((n) => n.id === id);
       if (npc) npc.trust = trust;
+    },
+    setNpcNames(map = {}) {
+      for (const npc of npcs) {
+        if (map[npc.id]) npc.name = map[npc.id];
+      }
+      const zA = zones.find((z) => z.id === "arjun");
+      const zK = zones.find((z) => z.id === "kabir");
+      if (zA && map.arjun) zA.label = `Talk to ${map.arjun}`;
+      if (zK && map.kabir) zK.label = `Talk to ${map.kabir}`;
+    },
+    isNpcInRoom(id) {
+      const npc = npcs.find((n) => n.id === id);
+      if (!npc) return false;
+      if (id === "arjun") return npc.x < 285 && npc.y < 205;
+      if (id === "kabir") return npc.x > 665 && npc.y < 205;
+      return false;
     },
     alertNpc(id, text) {
       const npc = npcs.find((n) => n.id === id);

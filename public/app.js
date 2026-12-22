@@ -29,9 +29,13 @@
     try {
       return JSON.parse(localStorage.getItem(STORE_KEY)) || {
         recipes: [], best: { broke: 0, rush: 0, daily: 0 }, streak: 0, lastDaily: "",
+        names: { arjun: "Arjun", kabir: "Kabir", aunty: "Mess Aunty" },
       };
     } catch {
-      return { recipes: [], best: { broke: 0, rush: 0, daily: 0 }, streak: 0, lastDaily: "" };
+      return {
+        recipes: [], best: { broke: 0, rush: 0, daily: 0 }, streak: 0, lastDaily: "",
+        names: { arjun: "Arjun", kabir: "Kabir", aunty: "Mess Aunty" },
+      };
     }
   };
   const writeSave = (s) => {
@@ -94,7 +98,17 @@
     return out;
   }
 
+  function getCustomNames() {
+    const n = save.names || {};
+    return {
+      arjun: (n.arjun || "Arjun").trim().slice(0, 14) || "Arjun",
+      kabir: (n.kabir || "Kabir").trim().slice(0, 14) || "Kabir",
+      aunty: (n.aunty || "Mess Aunty").trim().slice(0, 14) || "Mess Aunty",
+    };
+  }
+
   function createFreshState(mode, dailySeed = null) {
+    const names = getCustomNames();
     const allIds = INGREDIENTS.map((i) => i.id);
     const starter = dailySeed ? [...dailySeed.starter_items] : pickRandom(["maggi", "bread", "onion", "tomato", "roti", "leftover_rice"], 3);
     const fridgePool = dailySeed ? [...dailySeed.fridge_items] : pickRandom(allIds, 4, starter);
@@ -117,6 +131,10 @@
       })),
       messLeftovers: pickRandom(["roti", "leftover_rice", "pickle", "potato"], 2),
       messTaken: false,
+      messWashed: false,
+      arjunStashDone: false,
+      kabirDeskDone: false,
+      favorsDone: {},
       surgeItem: dailySeed ? dailySeed.price_surge_item : pickRandom(["eggs", "cheese", "maggi", "butter", "milk"], 1)[0],
       dailyMeta: dailySeed,
       cookedDishes: [],
@@ -124,9 +142,9 @@
       caught: 0,
       nappedToday: false,
       npcs: {
-        arjun: { name: "Arjun", emoji: "🏋️", role: "Gym Bro", trust: 55, stock: ["eggs", "oats", "banana"], memory: ["Roommate since Sem 1"] },
-        kabir: { name: "Kabir", emoji: "💻", role: "Nocturnal Coder", trust: 55, stock: ["maggi", "coffee", "cheese"], memory: ["Always debugging past 2 AM"] },
-        aunty: { name: "Mess Aunty", emoji: "🍲", role: "Mess Manager", trust: 60, stock: ["roti", "leftover_rice", "pickle"], memory: ["Knows every sneaky kid in Wing B"] },
+        arjun: { name: names.arjun, emoji: "🏋️", role: "Gym Bro", trust: 55, stock: ["eggs", "oats", "banana"], memory: ["Roommate since Sem 1"] },
+        kabir: { name: names.kabir, emoji: "💻", role: "Nocturnal Coder", trust: 55, stock: ["maggi", "coffee", "cheese"], memory: ["Always debugging past 2 AM"] },
+        aunty: { name: names.aunty, emoji: "🍲", role: "Mess Manager", trust: 60, stock: ["roti", "leftover_rice", "pickle"], memory: ["Knows every sneaky kid in Wing B"] },
       },
       caughtCooldown: 0,
     };
@@ -210,7 +228,11 @@
     $("rail-objective").textContent = $("objective-text").textContent;
     $("rail-cook-count").textContent = save.recipes.length;
 
-    // Roommate trust mini-bars
+    // Roommate trust mini-bars (live custom names!)
+    const aNameEl = $("rail-npc-arjun")?.querySelector(".npc-mini-top span");
+    const kNameEl = $("rail-npc-kabir")?.querySelector(".npc-mini-top span");
+    if (aNameEl) aNameEl.textContent = state.npcs.arjun.name;
+    if (kNameEl) kNameEl.textContent = state.npcs.kabir.name;
     $("rail-trust-arjun").textContent = `${state.npcs.arjun.trust}%`;
     $("rail-bar-arjun").style.width = `${state.npcs.arjun.trust}%`;
     $("rail-trust-kabir").textContent = `${state.npcs.kabir.trust}%`;
@@ -288,6 +310,15 @@
     state.secLeft = 90;
     state.nappedToday = false;
     state.messTaken = false;
+    state.messWashed = false;
+    state.arjunStashDone = false;
+    state.kabirDeskDone = false;
+    state.favorsDone = {};
+    // Restock roommates every night so late runs NEVER softlock!
+    state.npcs.arjun.stock = pickRandom(["eggs", "oats", "banana", "peanut_butter", "milk"], 3);
+    state.npcs.kabir.stock = pickRandom(["maggi", "coffee", "cheese", "chips", "biscuits"], 3);
+    state.npcs.aunty.stock = pickRandom(["roti", "leftover_rice", "pickle", "potato"], 3);
+
     const allIds = INGREDIENTS.map((i) => i.id);
     state.fridge = pickRandom(allIds, 4).map((id, idx) => ({
       id,
@@ -296,9 +327,24 @@
     }));
     state.messLeftovers = pickRandom(["roti", "leftover_rice", "pickle", "potato"], 2);
     state.surgeItem = pickRandom(["eggs", "cheese", "maggi", "butter", "milk"], 1)[0];
+
+    // Spice up Night 2 & 3 with random wing events!
+    const events = [
+      { msg: "Found ₹20 under the corridor mat!", cash: 20, trust: 0 },
+      { msg: `${state.npcs.kabir.name} ordered extra Maggi — restocked & chill (+8 trust)!`, cash: 0, trust: 8 },
+      { msg: `Warden skipped inspection — wing relief (+10 Rep)!`, cash: 0, dignity: 10 },
+      { msg: `Kirana uncle cleared change (+₹15 cash back)!`, cash: 15, trust: 0 },
+    ];
+    const ev = events[Math.floor(Math.random() * events.length)];
+    if (ev.cash) state.budget += ev.cash;
+    if (ev.dignity) state.dignity = Math.min(100, state.dignity + ev.dignity);
+    if (ev.trust) {
+      state.npcs.kabir.trust = Math.min(100, state.npcs.kabir.trust + ev.trust);
+      state.npcs.arjun.trust = Math.min(100, state.npcs.arjun.trust + Math.floor(ev.trust / 2));
+    }
     state.score += 120;
     window.SoundFX.cookGood();
-    toast(`🌅 Night ${state.day} begins! Fresh fridge & +120 survival bonus.`, "good");
+    toast(`Night ${state.day}: ${ev.msg} (+120 PT)`, "good");
     updateHUD();
   }
 
@@ -340,6 +386,7 @@
     }
 
     state = createFreshState(mode, dailySeed);
+    window.HostelWorld.setNpcNames(getCustomNames());
     $("title-overlay").classList.add("hidden");
     $("mode-overlay").classList.add("hidden");
     $("gameover-overlay").classList.add("hidden");
@@ -531,11 +578,12 @@
     openModal(`
       <div class="modal-header">
         <div class="modal-icon">🍲</div>
-        <div><h2>Mess Hall Counter</h2><div class="modal-sub">Grab 1 leftover staple politely, or talk to Mess Aunty directly.</div></div>
+        <div><h2>Mess Hall Counter</h2><div class="modal-sub">Grab 1 leftover, wash steel trays for cash, or talk to ${state.npcs.aunty.name}.</div></div>
       </div>
       <div class="item-grid">${items}</div>
-      <div style="display:flex;gap:8px;margin-top:8px;">
-        <button class="ghost-btn" id="btn-mess-chat">💬 Talk to Mess Aunty</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+        <button class="primary-btn" id="btn-mess-wash" ${state.messWashed ? "disabled" : ""}>${state.messWashed ? "Trays Washed" : "Wash Trays (+₹25, +12 Trust)"}</button>
+        <button class="ghost-btn" id="btn-mess-chat">Talk to ${state.npcs.aunty.name}</button>
       </div>
     `);
 
@@ -551,6 +599,17 @@
         updateHUD();
         closeModal();
       });
+    });
+    $("btn-mess-wash")?.addEventListener("click", () => {
+      if (state.messWashed) return;
+      state.messWashed = true;
+      state.npcs.aunty.trust = Math.min(100, state.npcs.aunty.trust + 12);
+      state.npcs.aunty.memory.push(`Washed steel trays (Day ${state.day})`);
+      window.SoundFX.cash();
+      applyStats({ budget: 25, energy: -12, dignity: 4, score: 25 });
+      window.HostelWorld.showBubble("aunty", "Good kid! Keep ₹25 for chai.");
+      toast(`Washed trays! +₹25 & +12 ${state.npcs.aunty.name} trust.`, "good");
+      closeModal();
     });
     $("btn-mess-chat")?.addEventListener("click", () => openNPC("aunty"));
   }
@@ -891,6 +950,7 @@
             <button class="ghost-btn" data-act="borrow" ${!npc.stock.length || busy ? "disabled" : ""}>Borrow</button>
             <button class="ghost-btn" data-act="bluff" ${!npc.stock.length || busy ? "disabled" : ""}>Bluff</button>
             <button class="ghost-btn" data-act="apologize" ${busy ? "disabled" : ""}>Apologize</button>
+            <button class="ghost-btn" id="npc-favor" ${state.favorsDone[npcId] || busy ? "disabled" : ""} title="Rebuild trust + earn cash even when broke">${state.favorsDone[npcId] ? "Favor Done" : "Do Favor (+₹,+Trust)"}</button>
           </div>
           <div class="npc-input-row">
             <input id="npc-custom" type="text" maxlength="140" placeholder="Or say something convincing..." ${busy ? "disabled" : ""} />
@@ -911,6 +971,7 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               npc_id: npcId,
+              npc_name: npc.name,
               action,
               message: msg,
               offer_item: offerItem,
@@ -971,6 +1032,24 @@
       ui.querySelectorAll("[data-act]").forEach((b) => {
         b.addEventListener("click", () => sendAction(b.dataset.act));
       });
+      $("npc-favor")?.addEventListener("click", () => {
+        if (state.favorsDone[npcId]) return;
+        state.favorsDone[npcId] = true;
+        npc.trust = Math.min(100, npc.trust + 20);
+        const lines = {
+          arjun: `Helped re-rack ${npc.name}'s dumbbells! Respect (+₹20, +20 Trust).`,
+          kabir: `Fixed a centering CSS bug for ${npc.name}! (+₹25, +20 Trust).`,
+          aunty: `Stacked plates for ${npc.name}! (+₹20, +20 Trust).`,
+        };
+        const cash = npcId === "kabir" ? 25 : 20;
+        npc.memory.push(`Did a clutch favor (Day ${state.day})`);
+        lastReply = lines[npcId];
+        npc3d?.setMood("happy", npc.trust);
+        window.SoundFX.cash();
+        applyStats({ budget: cash, energy: -12, dignity: 4, score: 25 });
+        toast(lines[npcId], "good");
+        renderNpcModal(false);
+      });
       $("npc-send")?.addEventListener("click", () => {
         const val = $("npc-custom").value.trim();
         if (val) sendAction("custom", val);
@@ -1008,6 +1087,112 @@
     `);
   }
 
+  function openArjunStash() {
+    const a = state.npcs.arjun;
+    const inside = window.HostelWorld.isNpcInRoom("arjun");
+    openModal(`
+      <div class="modal-header">
+        <div class="modal-icon">🏋️</div>
+        <div><h2>${a.name}'s Gym Rack</h2><div class="modal-sub">${inside ? `Careful — ${a.name} is right inside this room!` : `${a.name} stepped out to the corridor...`}</div></div>
+      </div>
+      <div class="item-grid">
+        <button class="item-btn" id="btn-rack-help" ${state.arjunStashDone ? "disabled" : ""}>
+          <div class="item-main"><span class="item-emoji">💪</span><div><div class="item-name">Re-rack Weights</div><div class="item-meta">Legal hustle (-12 ENG)</div></div></div>
+          <span class="item-badge free">+₹20 / +12T</span>
+        </button>
+        <button class="item-btn risky" id="btn-rack-swipe" ${state.arjunStashDone ? "disabled" : ""}>
+          <div class="item-main"><span class="item-emoji">🥜</span><div><div class="item-name">Raid Protein Stash</div><div class="item-meta">${inside ? "High catch risk!" : "Grab Oats/Banana"}</div></div></div>
+          <span class="item-badge steal">RISK</span>
+        </button>
+      </div>
+    `);
+    $("btn-rack-help")?.addEventListener("click", () => {
+      state.arjunStashDone = true;
+      a.trust = Math.min(100, a.trust + 12);
+      a.memory.push(`Racked dumbbells (Day ${state.day})`);
+      window.SoundFX.cash();
+      applyStats({ budget: 20, energy: -12, dignity: 4, score: 25 });
+      toast(`Racked weights for ${a.name}! +₹20 & +12 Trust.`, "good");
+      closeModal();
+    });
+    $("btn-rack-swipe")?.addEventListener("click", () => {
+      state.arjunStashDone = true;
+      state.thefts += 1;
+      if (inside) {
+        state.caught += 1;
+        a.trust = Math.max(0, a.trust - 18);
+        a.memory.push(`Caught raiding gym rack (Day ${state.day})`);
+        window.SoundFX.caught();
+        window.HostelWorld.triggerShake(9, 0.38);
+        window.HostelWorld.alertNpc("arjun", "BRO! HANDS OFF MY RACK!");
+        applyStats({ dignity: -12, score: -10 });
+        toast(`Caught by ${a.name}! -12 Rep.`, "bad");
+      } else {
+        const loot = Math.random() < 0.5 ? "oats" : "banana";
+        state.inventory.push({ id: loot, stolen: true });
+        a.trust = Math.max(0, a.trust - 6);
+        a.memory.push(`Gym stash felt lighter (Day ${state.day})`);
+        window.SoundFX.pickup();
+        toast(`Snagged ${ING[loot].name} from ${a.name}'s gym bag!`, "good");
+      }
+      updateHUD();
+      closeModal();
+    });
+  }
+
+  function openKabirDesk() {
+    const k = state.npcs.kabir;
+    const inside = window.HostelWorld.isNpcInRoom("kabir");
+    openModal(`
+      <div class="modal-header">
+        <div class="modal-icon">💻</div>
+        <div><h2>${k.name}'s Dev Desk</h2><div class="modal-sub">${inside ? `${k.name} is watching his dual monitors.` : `${k.name} left his laptop unlocked...`}</div></div>
+      </div>
+      <div class="item-grid">
+        <button class="item-btn" id="btn-desk-debug" ${state.kabirDeskDone ? "disabled" : ""}>
+          <div class="item-main"><span class="item-emoji">🐛</span><div><div class="item-name">Fix CSS Bug</div><div class="item-meta">Quick bounty (-10 ENG)</div></div></div>
+          <span class="item-badge free">+₹25 / +10T</span>
+        </button>
+        <button class="item-btn risky" id="btn-desk-raid" ${state.kabirDeskDone ? "disabled" : ""}>
+          <div class="item-main"><span class="item-emoji">☕</span><div><div class="item-name">Swipe Drawer Snack</div><div class="item-meta">${inside ? "High catch risk!" : "Coffee or Maggi"}</div></div></div>
+          <span class="item-badge steal">RISK</span>
+        </button>
+      </div>
+    `);
+    $("btn-desk-debug")?.addEventListener("click", () => {
+      state.kabirDeskDone = true;
+      k.trust = Math.min(100, k.trust + 10);
+      k.memory.push(`Fixed CSS bug (Day ${state.day})`);
+      window.SoundFX.cash();
+      applyStats({ budget: 25, energy: -10, dignity: 4, score: 30 });
+      toast(`Fixed ${k.name}'s bug! +₹25 & +30 PT.`, "good");
+      closeModal();
+    });
+    $("btn-desk-raid")?.addEventListener("click", () => {
+      state.kabirDeskDone = true;
+      state.thefts += 1;
+      if (inside) {
+        state.caught += 1;
+        k.trust = Math.max(0, k.trust - 18);
+        k.memory.push(`Caught raiding desk drawer (Day ${state.day})`);
+        window.SoundFX.caught();
+        window.HostelWorld.triggerShake(9, 0.38);
+        window.HostelWorld.alertNpc("kabir", "GET OFF MY DESK BRO!");
+        applyStats({ dignity: -12, score: -10 });
+        toast(`Caught by ${k.name}! -12 Rep.`, "bad");
+      } else {
+        const loot = Math.random() < 0.5 ? "coffee" : "maggi";
+        state.inventory.push({ id: loot, stolen: true });
+        k.trust = Math.max(0, k.trust - 6);
+        k.memory.push(`Drawer snack vanished (Day ${state.day})`);
+        window.SoundFX.pickup();
+        toast(`Swiped ${ING[loot].name} from ${k.name}'s drawer!`, "good");
+      }
+      updateHUD();
+      closeModal();
+    });
+  }
+
   function handleInteract(zoneId) {
     if (!state || !state.active || modalOpen) return;
     if (zoneId === "fridge") return openFridge();
@@ -1015,6 +1200,8 @@
     if (zoneId === "mess") return openMess();
     if (zoneId === "bed") return openBed();
     if (zoneId === "stove") return openStove();
+    if (zoneId === "arjun_stash") return openArjunStash();
+    if (zoneId === "kabir_desk") return openKabirDesk();
     if (zoneId === "arjun" || zoneId === "kabir") return openNPC(zoneId);
   }
 
@@ -1119,6 +1306,20 @@
 
   window.addEventListener("DOMContentLoaded", async () => {
     updateTitleMeta();
+    const curNames = getCustomNames();
+    $("name-arjun").value = curNames.arjun === "Arjun" ? "" : curNames.arjun;
+    $("name-kabir").value = curNames.kabir === "Kabir" ? "" : curNames.kabir;
+    $("name-aunty").value = curNames.aunty === "Mess Aunty" ? "" : curNames.aunty;
+    $("btn-toggle-rename").addEventListener("click", () => {
+      $("rename-panel").classList.toggle("hidden");
+    });
+    ["arjun", "kabir", "aunty"].forEach((id) => {
+      $(`name-${id}`).addEventListener("input", () => {
+        save.names = save.names || {};
+        save.names[id] = $(`name-${id}`).value.trim().slice(0, 14);
+        writeSave(save);
+      });
+    });
     window.TitleArt?.init($("title-art-canvas"));
 
     $("btn-hero-play").addEventListener("click", () => {
