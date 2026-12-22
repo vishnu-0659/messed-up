@@ -393,6 +393,7 @@
   function closeModal() {
     modalOpen = false;
     cancelAnimationFrame(heatRaf);
+    window.Scenes3D?.unmount();
     $("modal-overlay").classList.add("hidden");
     $("interact-btn").blur();
     if (state && state.active) window.HostelWorld.setFrozen(false);
@@ -600,12 +601,32 @@
     const sweetStart = 46 + Math.floor(Math.random() * 14);
     const sweetWidth = 18;
 
+    // Mount persistent 3D low-poly kitchen diorama once (no flicker on click!)
+    openModal(`
+      <div class="modal-header">
+        <div class="modal-icon">🍳</div>
+        <div><h2>Induction Stove</h2><div class="modal-sub">Pick 3 items, toss the pan, nail the heat!</div></div>
+      </div>
+      <div class="scene3d-box" id="kitchen-3d-wrap">
+        <div id="kitchen-3d-stage" style="width:100%;height:100%;"></div>
+        <button class="scene3d-overlay-btn" id="btn-3d-toss" type="button">TOSS PAN</button>
+      </div>
+      <div id="stove-ui"></div>
+    `);
+    const kitchen3d = window.Scenes3D?.mountKitchen($("kitchen-3d-stage"), []);
+    const doToss = () => { window.SoundFX.sizzle(); kitchen3d?.toss(); };
+    $("btn-3d-toss")?.addEventListener("click", doToss);
+    $("kitchen-3d-stage")?.addEventListener("pointerdown", doToss);
+
     function drawPick() {
+      const ui = $("stove-ui");
+      if (!ui) return;
+      kitchen3d?.setIngredients(selected.map((i) => state.inventory[i].id));
       const slotsHtml = [0, 1, 2].map((s) => {
         const idx = selected[s];
         if (idx === undefined) return `<div class="cook-slot"><span style="opacity:.4">Slot ${s + 1}</span></div>`;
         const m = ING[state.inventory[idx].id];
-        return `<div class="cook-slot filled"><span style="font-size:24px">${m.emoji}</span><strong style="font-size:12px">${m.name}</strong></div>`;
+        return `<div class="cook-slot filled"><span style="font-size:22px">${m.emoji}</span><strong style="font-size:11.5px">${m.name}</strong></div>`;
       }).join("");
 
       const invBtns = state.inventory.map((it, i) => {
@@ -621,23 +642,22 @@
           </button>`;
       }).join("");
 
-      openModal(`
-        <div class="modal-header">
-          <div class="modal-icon">🍳</div>
-          <div><h2>Induction Stove</h2><div class="modal-sub">Throw any 3 items in the pan. See what happens.</div></div>
-        </div>
+      ui.innerHTML = `
         <div class="cook-slots">${slotsHtml}</div>
         <div class="item-grid">${invBtns}</div>
         <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px;">
-          <button class="primary-btn" id="btn-start-heat" ${selected.length === 3 ? "" : "disabled"}>🔥 Start Cooking →</button>
+          <button class="primary-btn" id="btn-start-heat" ${selected.length === 3 ? "" : "disabled"}>Start Cooking &rarr;</button>
         </div>
-      `);
+      `;
 
-      $("modal-body").querySelectorAll("[data-pick]").forEach((btn) => {
+      ui.querySelectorAll("[data-pick]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const i = Number(btn.dataset.pick);
           if (selected.includes(i)) selected = selected.filter((x) => x !== i);
-          else if (selected.length < 3) selected.push(i);
+          else if (selected.length < 3) {
+            selected.push(i);
+            kitchen3d?.toss();
+          }
           window.SoundFX.click();
           drawPick();
         });
@@ -650,28 +670,27 @@
     }
 
     function startHeatMinigame() {
+      const ui = $("stove-ui");
+      if (!ui) return;
       heatPhase = "heat";
       heatPos = 5;
       heatDir = 1;
+      kitchen3d?.setMode("heat");
       const pickedNames = selected.map((i) => `${ING[state.inventory[i].id].emoji} ${ING[state.inventory[i].id].name}`).join(" + ");
-      $("modal-body").innerHTML = `
-        <div class="modal-header">
-          <div class="modal-icon">🔥</div>
-          <div><h2>Watch the Heat!</h2><div class="modal-sub">${pickedNames}</div></div>
-        </div>
-        <div class="heat-panel">
+      ui.innerHTML = `
+        <div style="font-size:12px;color:var(--muted);margin-bottom:6px;text-align:center;">${pickedNames}</div>
+        <div class="heat-panel" style="margin-top:6px;">
           <div class="heat-label">
-            <span style="color:#38bdf8">RAW</span>
-            <span style="color:#34d399">GOLDEN ZONE</span>
-            <span style="color:#ef4444">BURNT!</span>
+            <span style="color:#56c2ff">RAW</span>
+            <span style="color:#4ad6a8">SWEET SPOT</span>
+            <span style="color:#ff595e">BURNT!</span>
           </div>
           <div class="heat-track">
-            <div class="heat-sweet" style="left:${sweetStart}%;width:${sweetWidth}%">SWEET SPOT</div>
+            <div class="heat-sweet" style="left:${sweetStart}%;width:${sweetWidth}%">HIT</div>
             <div class="heat-cursor" id="heat-cursor" style="left:5%"></div>
           </div>
         </div>
-        <button class="primary-btn" id="btn-stop-heat" style="width:100%;font-size:16px;padding:14px;">✋ PULL OFF HEAT!</button>
-        <p style="text-align:center;font-size:11.5px;color:#b6aa98;margin-top:8px;">Hit the white golden box for a huge AI taste bonus!</p>
+        <button class="primary-btn" id="btn-stop-heat" style="width:100%;font-size:14px;padding:13px;">PULL OFF HEAT!</button>
       `;
 
       window.SoundFX.sizzle();
@@ -684,6 +703,7 @@
         heatPos += heatDir * speed * dt;
         if (heatPos >= 98) { heatPos = 98; heatDir = -1; }
         if (heatPos <= 2) { heatPos = 2; heatDir = 1; }
+        kitchen3d?.setHeat(heatPos / 100);
         const cur = $("heat-cursor");
         if (cur) cur.style.left = `${heatPos}%`;
         heatRaf = requestAnimationFrame(tick);
@@ -702,17 +722,19 @@
         else if (heatPos > sweetStart + sweetWidth + 12) { quality = "burnt"; heatScore = 18; }
         else { heatScore = 78; }
 
+        kitchen3d?.setMode("cooking", quality);
+        kitchen3d?.toss();
         const pickedIds = selected.map((i) => state.inventory[i].id);
-        // Remove chosen items from inventory (descending index order)
         [...selected].sort((a, b) => b - a).forEach((idx) => state.inventory.splice(idx, 1));
         updateHUD();
 
-        $("modal-body").innerHTML = `
-          <div style="text-align:center;padding:34px 10px;">
-            <div style="font-size:44px;margin-bottom:10px;">${quality === "burnt" ? "💨" : "🍳"}</div>
-            <h3><span class="spinner"></span>Tasting your plate...</h3>
-            <p style="font-size:12.5px;color:#b6aa98;margin-top:6px;">Heat result: <strong>${quality.toUpperCase()}</strong> (${heatScore}/100)</p>
-          </div>`;
+        if ($("stove-ui")) {
+          $("stove-ui").innerHTML = `
+            <div style="text-align:center;padding:24px 10px;">
+              <h3><span class="spinner"></span>Tasting your plate...</h3>
+              <p style="font-size:12px;color:#b6a89c;margin-top:6px;">Heat: <strong>${quality.toUpperCase()}</strong> (${heatScore}/100)</p>
+            </div>`;
+        }
 
         let dish;
         try {
@@ -749,10 +771,11 @@
           };
         }
 
+        if (!modalOpen) return;
+        kitchen3d?.setMode("done", quality);
         setAiBadge(dish.provider);
         state.cookedDishes.push({ ...dish, ingredients: pickedIds, heat: quality });
 
-        // Persist in Recipe Book!
         if (!save.recipes.some((r) => r.dish_name === dish.dish_name)) {
           save.recipes.unshift({
             dish_name: dish.dish_name,
@@ -775,32 +798,30 @@
           return `<span class="delta-chip ${cls}">${label} ${sign}${v}</span>`;
         };
 
-        $("modal-body").innerHTML = `
-          <div class="modal-header">
-            <div class="modal-icon">${dish.rating >= 75 ? "🏆" : dish.rating >= 45 ? "🍽️" : "☠️"}</div>
-            <div><h2>Served!</h2><div class="modal-sub">Heat: <strong>${quality.toUpperCase()}</strong> &bull; Wing B Kitchen Ticket</div></div>
-          </div>
-          <div class="dish-result">
-            <div class="dish-top">
-              <div>
-                <div class="dish-badge">${dish.badge}</div>
-                <div class="dish-name" style="margin-top:6px;">${dish.dish_name}</div>
+        if ($("stove-ui")) {
+          $("stove-ui").innerHTML = `
+            <div class="dish-result">
+              <div class="dish-top">
+                <div>
+                  <div class="dish-badge">${dish.badge}</div>
+                  <div class="dish-name" style="margin-top:6px;">${dish.dish_name}</div>
+                </div>
+                <div class="dish-score">${dish.rating}</div>
               </div>
-              <div class="dish-score">${dish.rating}</div>
+              <p class="dish-note">"${dish.tasting_note}"</p>
+              <div class="delta-row">
+                ${chip("Hunger", dish.hunger_gain)}
+                ${chip("Energy", dish.energy_delta)}
+                ${chip("Dignity", dish.dignity_delta)}
+                <span class="delta-chip pos">+${scoreGain} PTS</span>
+                ${dish.side_effect && dish.side_effect !== "None" ? `<span class="delta-chip">${dish.side_effect}</span>` : ""}
+              </div>
             </div>
-            <p class="dish-note">"${dish.tasting_note}"</p>
-            <div class="delta-row">
-              ${chip("Hunger", dish.hunger_gain)}
-              ${chip("Energy", dish.energy_delta)}
-              ${chip("Dignity", dish.dignity_delta)}
-              <span class="delta-chip pos">+${scoreGain} PTS</span>
-              ${dish.side_effect && dish.side_effect !== "None" ? `<span class="delta-chip">${dish.side_effect}</span>` : ""}
+            <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:12px;">
+              <button class="primary-btn" id="btn-eat-done">Back to Corridor</button>
             </div>
-          </div>
-          <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px;">
-            <button class="primary-btn" id="btn-eat-done">Back to Corridor</button>
-          </div>
-        `;
+          `;
+        }
 
         applyStats({
           hunger: dish.hunger_gain,
@@ -828,8 +849,23 @@
           ? "Deploying at 1 AM. Make it quick — trade, borrow, or leave."
           : "Yes beta? Be polite and I might share extra dal or rice.";
 
+    // Mount persistent 3D low-poly roommate diorama once!
+    openModal(`
+      <div class="modal-header">
+        <div class="modal-icon">${npc.emoji}</div>
+        <div><h2>${npc.name}</h2><div class="modal-sub">${npc.role} &bull; Remembers your past moves</div></div>
+      </div>
+      <div class="scene3d-box npc-box">
+        <div id="npc-3d-stage" style="width:100%;height:100%;"></div>
+      </div>
+      <div id="npc-ui"></div>
+    `);
+    const npc3d = window.Scenes3D?.mountNPC($("npc-3d-stage"), npcId, npc.trust);
+
     function renderNpcModal(busy = false) {
-      const memHtml = npc.memory.slice(-3).map((m) => `<span class="memory-tag">🧠 ${m}</span>`).join("");
+      const ui = $("npc-ui");
+      if (!ui) return;
+      const memHtml = npc.memory.slice(-3).map((m) => `<span class="memory-tag">${m}</span>`).join("");
       const stockOpts = npc.stock.length
         ? npc.stock.map((id) => `<option value="${id}">${ING[id].emoji} ${ING[id].name}</option>`).join("")
         : `<option value="">(Out of stock)</option>`;
@@ -837,39 +873,36 @@
         ? state.inventory.map((it) => `<option value="${it.id}">${ING[it.id].emoji} ${ING[it.id].name}</option>`).join("")
         : `<option value="">(You have no items)</option>`;
 
-      openModal(`
-        <div class="modal-header">
-          <div class="modal-icon">${npc.emoji}</div>
-          <div><h2>${npc.name}</h2><div class="modal-sub">${npc.role} • Remembers everything you do</div></div>
-        </div>
+      ui.innerHTML = `
         <div class="npc-trust-row">
-          <span>Trust</span>
+          <span>TRUST</span>
           <div class="trust-bar"><div class="trust-fill" style="width:${npc.trust}%"></div></div>
           <strong>${npc.trust}/100</strong>
         </div>
         <div class="memory-tags">${memHtml}</div>
-        <div class="npc-bubble">${busy ? `<span class="spinner"></span>${npc.name} is thinking…` : `"${lastReply}"`}</div>
+        <div class="npc-bubble">${busy ? `<span class="spinner"></span>${npc.name} is thinking...` : `"${lastReply}"`}</div>
         <div class="npc-controls">
           <div class="npc-select-row">
             <select id="npc-want" title="What you want from them">${stockOpts}</select>
             <select id="npc-offer" title="What you offer to trade">${invOpts}</select>
           </div>
           <div class="npc-actions">
-            <button class="primary-btn" data-act="trade" ${!npc.stock.length || !state.inventory.length || busy ? "disabled" : ""}>🤝 Swap Item</button>
-            <button class="ghost-btn" data-act="borrow" ${!npc.stock.length || busy ? "disabled" : ""}>🙏 Borrow Free</button>
-            <button class="ghost-btn" data-act="bluff" ${!npc.stock.length || busy ? "disabled" : ""}>🃏 Bluff</button>
-            <button class="ghost-btn" data-act="apologize" ${busy ? "disabled" : ""}>😅 Apologize</button>
+            <button class="primary-btn" data-act="trade" ${!npc.stock.length || !state.inventory.length || busy ? "disabled" : ""}>Swap Item</button>
+            <button class="ghost-btn" data-act="borrow" ${!npc.stock.length || busy ? "disabled" : ""}>Borrow</button>
+            <button class="ghost-btn" data-act="bluff" ${!npc.stock.length || busy ? "disabled" : ""}>Bluff</button>
+            <button class="ghost-btn" data-act="apologize" ${busy ? "disabled" : ""}>Apologize</button>
           </div>
           <div class="npc-input-row">
-            <input id="npc-custom" type="text" maxlength="140" placeholder="Or say something sneaky / convincing…" ${busy ? "disabled" : ""} />
+            <input id="npc-custom" type="text" maxlength="140" placeholder="Or say something convincing..." ${busy ? "disabled" : ""} />
             <button class="ghost-btn" id="npc-send" ${busy ? "disabled" : ""}>Send</button>
           </div>
         </div>
-      `);
+      `;
 
       const sendAction = async (action, msg = "") => {
         const wantItem = $("npc-want")?.value || null;
         const offerItem = $("npc-offer")?.value || null;
+        npc3d?.setMood("thinking", npc.trust);
         renderNpcModal(true);
         let data;
         try {
@@ -897,6 +930,7 @@
         } catch {
           data = { reply: "Too sleepy right now, try again!", trust_delta: 0, give_item: null, take_item: null, cash_delta: 0, dignity_delta: 0, outcome: "chat", memory_note: "", provider: "local-npc" };
         }
+        if (!modalOpen) return;
         setAiBadge(data.provider);
         lastReply = data.reply;
         npc.trust = Math.max(0, Math.min(100, npc.trust + (data.trust_delta || 0)));
@@ -912,6 +946,19 @@
           window.SoundFX.pickup();
           toast(`Got ${ING[data.give_item].name} from ${npc.name}!`, "good");
         }
+        // Trigger live 3D emotional reaction!
+        const moodMap = {
+          traded: "happy",
+          gifted: "happy",
+          apology_accepted: "happy",
+          bluff_won: "shocked",
+          borrowed: "shrug",
+          refused: "angry",
+          bluff_failed: "angry",
+          caught: "angry",
+          chat: (data.trust_delta || 0) > 0 ? "happy" : (data.trust_delta || 0) < 0 ? "angry" : "idle",
+        };
+        npc3d?.setMood(moodMap[data.outcome] || "idle", npc.trust);
         if (data.outcome === "bluff_failed" || data.outcome === "caught") {
           window.SoundFX.caught();
           window.HostelWorld.triggerShake(6, 0.25);
@@ -921,7 +968,7 @@
         renderNpcModal(false);
       };
 
-      $("modal-body").querySelectorAll("[data-act]").forEach((b) => {
+      ui.querySelectorAll("[data-act]").forEach((b) => {
         b.addEventListener("click", () => sendAction(b.dataset.act));
       });
       $("npc-send")?.addEventListener("click", () => {
