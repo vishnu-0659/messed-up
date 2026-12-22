@@ -865,5 +865,161 @@ window.Scenes3D = (() => {
     };
   }
 
-  return { mountKitchen, mountNPC, unmount };
+  // =========================================================================
+  // 3. 3D TIED-TO-A-CHAIR CUTSCENE (Caught 3 Times Combined!)
+  // =========================================================================
+  function mountTiedCutscene(container) {
+    unmount();
+    const setup = makeRenderer(container, 0x1a1322);
+    if (!setup) return null;
+    const { renderer, w, h } = setup;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 50);
+    camera.position.set(0, 2.35, 5.8);
+    camera.lookAt(0, 1.0, 0);
+
+    scene.add(new THREE.AmbientLight(0xf1e8ff, 0.56));
+    const key = new THREE.DirectionalLight(0xffe7c2, 0.9);
+    key.position.set(3, 6, 4);
+    key.castShadow = true;
+    scene.add(key);
+
+    const alarmLight = new THREE.PointLight(0xff4d5a, 2.4, 9);
+    alarmLight.position.set(0, 2.8, 1.4);
+    scene.add(alarmLight);
+
+    // Your Room floor & walls
+    scene.add(makeCheckeredFloor(13, 8, 0.72, 0x4f3e32, 0x3b2d24));
+    const wall = box(10.5, 3.6, 0.18, 0x3f2e28);
+    wall.position.set(0, 1.7, -1.9);
+    wall.castShadow = false;
+    scene.add(wall);
+
+    // Wooden desk chair in the center
+    const chair = new THREE.Group();
+    const seat = box(0.76, 0.1, 0.72, 0x8b5a2b);
+    seat.position.set(0, 0.52, 0);
+    const back = box(0.76, 0.88, 0.1, 0x6f451f);
+    back.position.set(0, 0.98, -0.31);
+    chair.add(seat, back);
+    [[-0.31, -0.29], [0.31, -0.29], [-0.31, 0.29], [0.31, 0.29]].forEach(([lx, lz]) => {
+      const leg = box(0.08, 0.52, 0.08, 0x5c3818);
+      leg.position.set(lx, 0.26, lz);
+      chair.add(leg);
+    });
+    scene.add(chair);
+
+    // YOU tied to the chair!
+    const you = makeCharacter({ shirt: 0xf59e0b, hair: 0x1d161b, skin: 0xe8b58d });
+    you.root.position.set(0, 0.3, 0.08);
+    you.armL.rotation.z = 0.28;
+    you.armR.rotation.z = -0.28;
+    you.browL.rotation.z = 0.35;
+    you.browR.rotation.z = -0.35;
+    you.mouth.scale.set(0.85, 1.9, 1);
+    scene.add(you.root);
+
+    // Thick coiled rope rings wrapping you & the chair!
+    const ropeMat = mat(0xd4a359, { roughness: 0.95 });
+    [0.72, 0.92, 1.12].forEach((ry, idx) => {
+      const rope = new THREE.Mesh(new THREE.TorusGeometry(0.46 + (idx === 1 ? 0.02 : 0), 0.055, 6, 12), ropeMat);
+      rope.rotation.x = Math.PI / 2;
+      rope.rotation.y = (idx - 1) * 0.12;
+      rope.position.set(0, ry, -0.02);
+      scene.add(rope);
+    });
+    // Knot right in front!
+    const knot = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), ropeMat);
+    knot.position.set(0, 0.92, 0.45);
+    scene.add(knot);
+
+    // Spinning dizzy stars orbiting your head!
+    const stars = [];
+    for (let i = 0; i < 4; i++) {
+      const st = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.1, 0),
+        mat(i % 2 === 0 ? 0xfacc15 : 0xff595e, { emissive: i % 2 === 0 ? 0xfacc15 : 0xff595e, emissiveIntensity: 0.7 })
+      );
+      scene.add(st);
+      stars.push(st);
+    }
+
+    // Arjun (left) & Kabir (right) celebrating/laughing around you!
+    const arjun = makeCharacter({ shirt: 0xfb7185, hair: 0x241918, buff: true, headband: 0xfef08a });
+    arjun.root.position.set(-1.35, 0, 0.25);
+    arjun.root.rotation.y = 0.72;
+    scene.add(arjun.root);
+
+    const kabir = makeCharacter({ shirt: 0x818cf8, hair: 0x161622, glasses: true, headphones: true });
+    kabir.root.position.set(1.35, 0, 0.25);
+    kabir.root.rotation.y = -0.72;
+    scene.add(kabir.root);
+
+    let t = 0;
+    let rafId = null;
+    let last = performance.now();
+
+    function animate(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      t += dt;
+
+      // Wiggling helplessly tied to the chair!
+      const wiggle = Math.sin(t * 14) * 0.09;
+      chair.rotation.z = wiggle * 0.55;
+      you.root.rotation.z = wiggle;
+      you.headGroup.rotation.y = Math.sin(t * 8) * 0.22;
+
+      // Both roommates bouncing & waving victoriously!
+      arjun.root.position.y = Math.abs(Math.sin(t * 6.5)) * 0.16;
+      arjun.armL.rotation.z = 2.4 + Math.sin(t * 10) * 0.3;
+      arjun.armR.rotation.z = -2.4 - Math.sin(t * 10) * 0.3;
+      arjun.mouth.scale.set(1.4, 1.8, 1);
+
+      kabir.root.position.y = Math.abs(Math.sin(t * 6.5 + 1.2)) * 0.16;
+      kabir.armL.rotation.z = 0.55;
+      kabir.armR.rotation.z = -2.4 + Math.sin(t * 9) * 0.25;
+      kabir.mouth.scale.set(1.4, 1.7, 1);
+
+      // Orbiting dizzy stars
+      stars.forEach((st, i) => {
+        const a = t * 3.8 + (i / stars.length) * Math.PI * 2;
+        st.position.set(Math.cos(a) * 0.52, 2.08 + Math.sin(a * 2) * 0.08, Math.sin(a) * 0.42 + 0.08);
+        st.rotation.y = a;
+        st.rotation.x = a * 0.7;
+      });
+
+      // Red/amber bust alarm light pulse
+      alarmLight.color.setHex(Math.sin(t * 8) > 0 ? 0xff4d5a : 0xffaa33);
+      alarmLight.intensity = 2.2 + Math.sin(t * 10) * 0.7;
+
+      // Dramatic orbiting camera
+      camera.position.x = Math.sin(t * 0.7) * 0.85;
+      camera.position.y = 2.15 + Math.sin(t * 0.5) * 0.18;
+      camera.lookAt(0, 1.05, 0);
+
+      renderer.render(scene, camera);
+      rafId = requestAnimationFrame(animate);
+    }
+    rafId = requestAnimationFrame(animate);
+
+    const onResize = () => {
+      const nw = Math.max(240, container.clientWidth || window.innerWidth);
+      const nh = Math.max(160, container.clientHeight || window.innerHeight);
+      camera.aspect = nw / nh;
+      camera.updateProjectionMatrix();
+      renderer.setSize(nw, nh);
+    };
+    window.addEventListener("resize", onResize);
+
+    activeCleanup = () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", onResize);
+      renderer.dispose();
+    };
+    return true;
+  }
+
+  return { mountKitchen, mountNPC, mountTiedCutscene, unmount };
 })();

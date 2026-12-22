@@ -251,6 +251,15 @@
     $("rail-trust-kabir").textContent = `${state.npcs.kabir.trust}%`;
     $("rail-bar-kabir").style.width = `${state.npcs.kabir.trust}%`;
 
+    // 3-strike caught indicator
+    const sRow = $("rail-strikes");
+    const sDots = $("rail-strike-dots");
+    if (sRow && sDots) {
+      sRow.classList.toggle("danger", state.caught >= 2);
+      $("rail-strike-num").textContent = `${Math.min(3, state.caught)}/3`;
+      sDots.querySelectorAll("i").forEach((dot, i) => dot.classList.toggle("hit", i < state.caught));
+    }
+
     // Pockets list (never shows confusing 4/3 — shows 3+ READY or X/3 MIN!)
     const invCount = $("rail-inv-count");
     invCount.textContent = state.inventory.length >= 3 ? `${state.inventory.length} READY` : `${state.inventory.length}/3 MIN`;
@@ -305,6 +314,32 @@
     if (score > 0) window.HostelWorld.addFloater(`+${Math.round(score)} PTS`, pos.x - 24, pos.y - 58, "#6ee7b7");
     updateHUD();
     checkEndConditions();
+  }
+
+  function recordCaught(npcId, stolenItemId = null, customMsg = "") {
+    if (!state || !state.active) return;
+    const n = state.npcs[npcId];
+    state.caught += 1;
+    n.trust = Math.max(0, n.trust - 18);
+    const itemName = stolenItemId ? ING[stolenItemId]?.name || stolenItemId : "their stuff";
+    n.memory.push(`Caught #${state.caught} w/ ${itemName} (Day ${state.day})`);
+    window.SoundFX.caught();
+    window.HostelWorld.triggerShake(12, 0.45);
+    window.HostelWorld.alertNpc(npcId, customMsg || `GOTCHA! That's my ${itemName}!`);
+    if (state.caught >= 3) {
+      state.dignity = Math.max(0, state.dignity - 15);
+      state.score = Math.max(0, state.score - 25);
+      updateHUD();
+      const aName = state.npcs.arjun.name;
+      const kName = state.npcs.kabir.name;
+      toast(`STRIKE 3/3! ${aName} & ${kName} tied you to your chair!`, "bad");
+      endRun(false, `Caught 3 times! ${aName} & ${kName} tied you to your chair until pocket money arrives.`, true);
+      return true;
+    }
+    applyStats({ dignity: -15, score: -25 });
+    const left = 3 - state.caught;
+    toast(`CAUGHT (${state.caught}/3)! ${n.name} busted you! ${left} more = tied to a chair!`, "bad");
+    return false;
   }
 
   function checkEndConditions() {
@@ -401,6 +436,9 @@
     }
 
     state = createFreshState(mode, dailySeed);
+    window.Scenes3D?.unmount();
+    $("tied-3d-stage").classList.add("hidden");
+    $("gameover-overlay").classList.remove("tied-mode");
     feedLog = [];
     if ($("rail-feed")) $("rail-feed").innerHTML = `<div class="inv-empty">night ${state.day} started...</div>`;
     window.HostelWorld.setNpcNames(getCustomNames());
@@ -523,16 +561,8 @@
           const ownerNpc = state.npcs[slot.owner];
           state.thefts += 1;
           if (w && w.id === slot.owner) {
-            // Caught red-handed!
-            state.caught += 1;
-            ownerNpc.trust = Math.max(0, ownerNpc.trust - 22);
-            ownerNpc.memory.push(`Caught stealing ${ING[slot.id].name} (Day ${state.day})`);
-            window.SoundFX.caught();
-            window.HostelWorld.triggerShake(10, 0.42);
-            window.HostelWorld.alertNpc(slot.owner, `HEY!! Put my ${ING[slot.id].name} back!`);
-            applyStats({ dignity: -14, score: -15 });
-            toast(`🚨 Caught by ${ownerNpc.name}! -14 Dignity, trust plunged.`, "bad");
             closeModal();
+            recordCaught(slot.owner, slot.id, `HEY!! Put my ${ING[slot.id].name} back!`);
             return;
           }
           // Sneaky theft succeeded — no instant trust loss until owner discovers it or catches you!
@@ -1203,14 +1233,9 @@
       state.arjunStashDone = true;
       state.thefts += 1;
       if (inside) {
-        state.caught += 1;
-        a.trust = Math.max(0, a.trust - 18);
-        a.memory.push(`Caught raiding gym rack (Day ${state.day})`);
-        window.SoundFX.caught();
-        window.HostelWorld.triggerShake(9, 0.38);
-        window.HostelWorld.alertNpc("arjun", "BRO! HANDS OFF MY RACK!");
-        applyStats({ dignity: -12, score: -10 });
-        toast(`Caught by ${a.name}! -12 Rep.`, "bad");
+        closeModal();
+        recordCaught("arjun", "oats", "BRO! HANDS OFF MY RACK!");
+        return;
       } else {
         const loot = Math.random() < 0.5 ? "oats" : "banana";
         state.inventory.push({ id: loot, stolen: true, stolenFrom: "arjun" });
@@ -1262,14 +1287,9 @@
       state.kabirDeskDone = true;
       state.thefts += 1;
       if (inside) {
-        state.caught += 1;
-        k.trust = Math.max(0, k.trust - 18);
-        k.memory.push(`Caught raiding desk drawer (Day ${state.day})`);
-        window.SoundFX.caught();
-        window.HostelWorld.triggerShake(9, 0.38);
-        window.HostelWorld.alertNpc("kabir", "GET OFF MY DESK BRO!");
-        applyStats({ dignity: -12, score: -10 });
-        toast(`Caught by ${k.name}! -12 Rep.`, "bad");
+        closeModal();
+        recordCaught("kabir", "maggi", "GET OFF MY DESK BRO!");
+        return;
       } else {
         const loot = Math.random() < 0.5 ? "coffee" : "maggi";
         state.inventory.push({ id: loot, stolen: true, stolenFrom: "kabir" });
@@ -1296,12 +1316,22 @@
     if (zoneId === "arjun" || zoneId === "kabir") return openNPC(zoneId);
   }
 
-  async function endRun(won, reason) {
+  async function endRun(won, reason, tiedToChair = false) {
     if (!state || !state.active) return;
     state.active = false;
     clearInterval(timerHandle);
     closeModal();
+    window.SoundFX.setMusicMood("chill");
     window.HostelWorld.setFrozen(true);
+
+    // Launch live 3D tied-to-a-chair cutscene behind the Game Over card!
+    const goOverlay = $("gameover-overlay");
+    const tiedStage = $("tied-3d-stage");
+    goOverlay.classList.toggle("tied-mode", Boolean(tiedToChair));
+    tiedStage.classList.toggle("hidden", !tiedToChair);
+    if (tiedToChair) {
+      window.Scenes3D?.mountTiedCutscene(tiedStage);
+    }
 
     const finalScore = Math.round(state.score + (won ? state.budget * 2 + state.hunger : 0));
     if (finalScore > (save.best[state.mode] || 0)) save.best[state.mode] = finalScore;
@@ -1318,8 +1348,8 @@
     if (won) window.SoundFX.win();
     else window.SoundFX.lose();
 
-    $("go-badge").textContent = won ? "SURVIVED ✨" : "MESSED UP ☠️";
-    $("go-title").textContent = won ? "Wing Legend" : "Cooking privileges revoked";
+    $("go-badge").textContent = tiedToChair ? "TIED UP • CAUGHT 3/3" : (won ? "SURVIVED" : "MESSED UP");
+    $("go-title").textContent = tiedToChair ? "Tied to Your Chair!" : (won ? "Wing Legend" : "Cooking privileges revoked");
     $("go-summary").textContent = reason;
     $("go-score").textContent = finalScore;
     $("go-dishes").textContent = state.cookedDishes.length;
@@ -1378,6 +1408,9 @@
   function backToMenu() {
     clearInterval(timerHandle);
     window.SoundFX.setMusicMood("chill");
+    window.Scenes3D?.unmount();
+    $("tied-3d-stage").classList.add("hidden");
+    $("gameover-overlay").classList.remove("tied-mode");
     state = null;
     closeModal();
     $("gameover-overlay").classList.add("hidden");
@@ -1444,14 +1477,7 @@
         const stolenIdx = state.inventory.findIndex((it) => it.stolen && it.stolenFrom === npcId);
         if (stolenIdx >= 0) {
           const item = state.inventory.splice(stolenIdx, 1)[0];
-          state.caught += 1;
-          n.trust = Math.max(0, n.trust - 18);
-          n.memory.push(`Searched & caught with ${ING[item.id].name} (Day ${state.day})`);
-          window.SoundFX.caught();
-          window.HostelWorld.triggerShake(12, 0.45);
-          window.HostelWorld.alertNpc(npcId, `GOTCHA! That's my ${ING[item.id].name}!`);
-          applyStats({ dignity: -15, score: -25 });
-          toast(`CAUGHT! ${n.name} searched you & took ${ING[item.id].name}! (-25 PT, -18T)`, "bad");
+          recordCaught(npcId, item.id, `GOTCHA! That's my ${ING[item.id].name}!`);
         } else {
           // Clean pockets! Just a funny tense pat-down.
           window.HostelWorld.showBubble(npcId, "Hmm... pockets look clean. Don't try it.");

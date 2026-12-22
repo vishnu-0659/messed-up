@@ -110,6 +110,13 @@
             <div class="npc-mini-top"><span>Kabir</span><strong id="rail-trust-kabir">55%</strong></div>
             <div class="rail-bar slim"><div id="rail-bar-kabir" class="fill dignity"></div></div>
           </button>
+          <div class="strike-row" id="rail-strikes" title="Caught 3 times = tied to your chair!">
+            <span>CAUGHT</span>
+            <span class="strike-dots" id="rail-strike-dots">
+              <i></i><i></i><i></i>
+            </span>
+            <strong id="rail-strike-num">0/3</strong>
+          </div>
         </div>
 
         <div class="rail-block rail-guide">
@@ -228,7 +235,8 @@
 
         <!-- END-OF-RUN OVERLAY -->
         <section id="gameover-overlay" class="overlay hidden">
-          <div class="modal-card gameover-card">
+          <div id="tied-3d-stage" class="tied-3d-bg hidden"></div>
+          <div class="modal-card gameover-card" style="position:relative;z-index:2;">
             <div id="go-badge" class="go-badge">SHIFT OVER</div>
             <h2 id="go-title">Wing Survivor</h2>
             <p id="go-summary" class="go-summary"></p>
