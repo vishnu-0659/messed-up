@@ -186,6 +186,7 @@
 
     window.HostelWorld.setNpcTrust("arjun", state.npcs.arjun.trust);
     window.HostelWorld.setNpcTrust("kabir", state.npcs.kabir.trust);
+    syncInteractPrompt();
   }
 
   function applyStats({ hunger = 0, energy = 0, dignity = 0, budget = 0, score = 0 }) {
@@ -298,12 +299,32 @@
     $("modal-overlay").classList.remove("hidden");
   }
 
+  let activeZone = null;
+
+  function syncInteractPrompt(zone = activeZone) {
+    activeZone = zone;
+    const btn = $("interact-btn");
+    if (!zone || !state?.active || modalOpen) {
+      btn.classList.add("hidden");
+      return;
+    }
+    if (zone.id === "stove") {
+      $("interact-label").textContent = state.inventory.length >= 3
+        ? "Cook at Stove (Ready!)"
+        : `Stove (${state.inventory.length}/3 items)`;
+    } else {
+      $("interact-label").textContent = zone.label;
+    }
+    btn.classList.remove("hidden");
+  }
+
   function closeModal() {
     modalOpen = false;
     cancelAnimationFrame(heatRaf);
     $("modal-overlay").classList.add("hidden");
     $("interact-btn").blur();
     if (state && state.active) window.HostelWorld.setFrozen(false);
+    syncInteractPrompt();
   }
 
   // ---------------- Interactive Stations ----------------
@@ -573,7 +594,7 @@
             <span style="color:#ef4444">BURNT!</span>
           </div>
           <div class="heat-track">
-            <div class="heat-sweet" style="left:${sweetStart}%;width:${sweetWidth}%"></div>
+            <div class="heat-sweet" style="left:${sweetStart}%;width:${sweetWidth}%">SWEET SPOT</div>
             <div class="heat-cursor" id="heat-cursor" style="left:5%"></div>
           </div>
         </div>
@@ -966,27 +987,11 @@
 
     window.HostelWorld.init($("game-canvas"), {
       onInteract: handleInteract,
-      onNearestChange: (zone) => {
-        const btn = $("interact-btn");
-        if (!zone || !state?.active || modalOpen) {
-          btn.classList.add("hidden");
-        } else {
-          $("interact-label").textContent = zone.label;
-          btn.classList.remove("hidden");
-        }
-      },
+      onNearestChange: syncInteractPrompt,
     });
 
     $("interact-btn").addEventListener("click", () => {
-      const label = $("interact-label").textContent;
-      if (!state?.active) return;
-      if (label.includes("Stove")) handleInteract("stove");
-      else if (label.includes("Nap")) handleInteract("bed");
-      else if (label.includes("Fridge")) handleInteract("fridge");
-      else if (label.includes("Kirana")) handleInteract("kirana");
-      else if (label.includes("Mess")) handleInteract("mess");
-      else if (label.includes("Arjun")) handleInteract("arjun");
-      else if (label.includes("Kabir")) handleInteract("kabir");
+      if (state?.active && activeZone) handleInteract(activeZone.id);
     });
 
     document.querySelectorAll("[data-mode]").forEach((btn) => {

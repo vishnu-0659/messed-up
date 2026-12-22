@@ -550,7 +550,9 @@ window.HostelWorld = (() => {
     ctx.beginPath();
     ctx.arc(78, 390, 8, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillText("🍳", 112, 396);
+    ctx.font = "20px serif";
+    ctx.textAlign = "center";
+    ctx.fillText("🍳", 114, 396);
     drawLabel("STOVE", 88, 355);
 
     // 3. Bed
@@ -579,10 +581,15 @@ window.HostelWorld = (() => {
     ctx.fillStyle = "#7a5b3e";
     roundRect(734, 434, 166, 48, 8);
     ctx.fill();
-    ctx.fillStyle = "#cbd5e1";
-    for (let tx = 746; tx < 884; tx += 36) {
+    const messIcons = ["🍛", "🍚", "🫓", "🫙"];
+    for (let i = 0; i < 4; i++) {
+      const tx = 746 + i * 36;
+      ctx.fillStyle = "#cbd5e1";
       roundRect(tx, 444, 28, 28, 5);
       ctx.fill();
+      ctx.font = "16px serif";
+      ctx.textAlign = "center";
+      ctx.fillText(messIcons[i], tx + 14, 464);
     }
     drawLabel("MESS LEFTOVERS", 817, 424);
 
@@ -606,8 +613,23 @@ window.HostelWorld = (() => {
     ctx.fillText("💻", 845, 86);
     drawLabel("KABIR'S ROOM", 845, 42);
 
-    // Room floor watermark
+    // Room floor watermark & cozy corridor door mats
     drawLabel("YOUR ROOM", 242, 486, "rgba(0,0,0,0.28)", "rgba(255,235,200,0.55)");
+    ctx.fillStyle = "rgba(245, 158, 11, 0.25)";
+    roundRect(142, 200, 62, 12, 4); ctx.fill();
+    roundRect(756, 200, 62, 12, 4); ctx.fill();
+    roundRect(206, 330, 64, 12, 4); ctx.fill();
+    roundRect(694, 330, 70, 12, 4); ctx.fill();
+    // Subtle ceiling sconce lights along corridor
+    [220, 480, 740].forEach((lx) => {
+      const g = ctx.createRadialGradient(lx, 272, 4, lx, 272, 95);
+      g.addColorStop(0, "rgba(255, 224, 160, 0.14)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(lx, 272, 95, 0, Math.PI * 2);
+      ctx.fill();
+    });
 
     // Ripples
     for (const r of ripples) {
