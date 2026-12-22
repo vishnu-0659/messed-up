@@ -616,9 +616,9 @@ async def cook_dish(req: CookRequest) -> dict[str, Any]:
     fb = _fallback_cook(req)
     ing_names = [ING_BY_ID.get(i, {"name": i})["name"] for i in req.ingredients]
     system = (
-        "You are the hilarious, brutally honest late-night Indian hostel chef judge for the game MESSED UP. "
-        "Evaluate the EXACT 3 ingredients + stove heat result. Be creative, funny, specific, and concise. "
-        "Never be generic. Return strict JSON only."
+        "You are a blunt, funny, sleep-deprived Indian hostel senior rating a roommate's 11 PM stove creation. "
+        "Sound like a real college kid — casual, dry, short, zero corporate phrasing, zero em-dashes, no clichés. "
+        "Evaluate the EXACT 3 ingredients + heat result. Return strict JSON only."
     )
     user = (
         f"Ingredients: {ing_names}\n"

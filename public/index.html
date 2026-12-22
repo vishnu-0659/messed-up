@@ -3,61 +3,60 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#111521" />
+  <meta name="theme-color" content="#191520" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="apple-touch-icon" href="/favicon.svg" />
-  <meta property="og:title" content="MESSED UP — 11 PM Hostel Fridge Survival" />
-  <meta property="og:description" content="₹100 left till Friday. Steal carefully, barter with AI roommates who remember thefts, and let the AI Chef roast your 3-ingredient creation." />
+  <meta property="og:title" content="MESSED UP" />
+  <meta property="og:description" content="11:47 PM. ₹100 left till Friday. Don't wake Arjun." />
   <meta property="og:type" content="website" />
-  <title>MESSED UP — 11 PM Hostel Fridge Survival</title>
-  <meta name="description" content="A cozy chaotic browser game about surviving hostel nights on ₹100, random fridge leftovers, and roommates with AI memory." />
+  <title>MESSED UP</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <div id="app">
-    <!-- Top Compact HUD (visible during gameplay) -->
+    <!-- Top Compact HUD -->
     <header id="hud" class="hud hidden">
       <div class="hud-left">
-        <div class="brand-mini"><img src="/favicon.svg" alt="" class="brand-logo" width="22" height="22" />MESSED <span>UP</span></div>
+        <div class="brand-mini"><img src="/favicon.svg" alt="" class="brand-logo" width="20" height="20" />MESSED <span>UP</span></div>
         <div class="mode-chip" id="hud-mode">BROKE</div>
         <div class="time-chip">
-          <span id="hud-day">DAY 1/3</span>
-          <span class="dot">•</span>
+          <span id="hud-day">N1/3</span>
+          <span class="dot">/</span>
           <span id="hud-clock">11:00 PM</span>
         </div>
       </div>
 
       <div class="hud-stats">
         <div class="stat-pill" title="Hunger">
-          <span class="stat-icon">🍽️</span>
+          <span class="stat-lbl">FOOD</span>
           <div class="stat-bar"><div id="bar-hunger" class="fill hunger"></div></div>
           <span id="val-hunger" class="stat-num">65</span>
         </div>
         <div class="stat-pill" title="Energy">
-          <span class="stat-icon">⚡</span>
+          <span class="stat-lbl">ENG</span>
           <div class="stat-bar"><div id="bar-energy" class="fill energy"></div></div>
           <span id="val-energy" class="stat-num">72</span>
         </div>
-        <div class="stat-pill" title="Dignity & Wing Reputation">
-          <span class="stat-icon">😎</span>
+        <div class="stat-pill" title="Wing Rep / Dignity">
+          <span class="stat-lbl">REP</span>
           <div class="stat-bar"><div id="bar-dignity" class="fill dignity"></div></div>
           <span id="val-dignity" class="stat-num">75</span>
         </div>
-        <div class="budget-pill" title="Budget Left">
+        <div class="budget-pill" title="Cash Left">
           <span>₹</span><strong id="val-budget">100</strong>
         </div>
-        <div class="score-pill" title="Total Score">
-          <span>PTS</span><strong id="val-score">0</strong>
+        <div class="score-pill" title="Score">
+          <span>PT</span><strong id="val-score">0</strong>
         </div>
       </div>
 
       <div class="hud-right">
-        <button id="btn-cookbook" class="icon-btn" title="Recipe Book (R)">📖 <span id="cook-count">0</span></button>
-        <button id="btn-mute" class="icon-btn" title="Toggle Audio">🔊</button>
-        <button id="btn-restart-mini" class="icon-btn" title="Main Menu">↺</button>
+        <button id="btn-cookbook" class="icon-btn" title="Recipe Book (R)">BOOK <span id="cook-count">0</span></button>
+        <button id="btn-mute" class="icon-btn" title="Toggle Audio">SFX</button>
+        <button id="btn-restart-mini" class="icon-btn" title="Title">EXIT</button>
       </div>
     </header>
 
@@ -66,78 +65,75 @@
       <div class="canvas-shell">
         <canvas id="game-canvas" width="960" height="540" aria-label="Hostel floor map"></canvas>
 
-        <!-- Dynamic Interact Floating Button (desktop + mobile friendly) -->
+        <!-- Dynamic Interact Prompt -->
         <button id="interact-btn" class="interact-btn hidden">
           <kbd>E</kbd> <span id="interact-label">Inspect</span>
         </button>
 
-        <!-- Twist / Event Banner -->
+        <!-- Event Toast -->
         <div id="toast" class="toast hidden"></div>
 
-        <!-- Subtle AI Provider Badge -->
-        <div id="ai-badge" class="ai-badge">AI Chef: standby</div>
+        <!-- Tiny quiet status tag -->
+        <div id="ai-badge" class="ai-badge">WING B</div>
 
-        <!-- Subtle Controls Legend -->
+        <!-- Controls Hint -->
         <div id="controls-hint" class="controls-hint hidden">
-          <span><kbd>WASD</kbd> / Click to move</span>
-          <span><kbd>E</kbd> Interact</span>
-          <span><kbd>R</kbd> Recipes</span>
+          <span><kbd>WASD</kbd> move</span>
+          <span><kbd>E</kbd> use</span>
+          <span><kbd>R</kbd> book</span>
         </div>
 
-        <!-- TITLE SCREEN OVERLAY -->
+        <!-- TITLE SCREEN -->
         <section id="title-overlay" class="overlay title-overlay">
           <div class="title-card">
-            <img src="/favicon.svg" alt="MESSED UP logo" class="title-logo" width="60" height="60" />
-            <div class="eyebrow">11:47 PM • WING B • ₹100 LEFT TILL FRIDAY</div>
+            <img src="/favicon.svg" alt="MESSED UP" class="title-logo" width="58" height="58" />
+            <div class="eyebrow">WING B &bull; 11:47 PM &bull; ₹100 LEFT</div>
             <h1 class="game-title">MESSED <span>UP</span></h1>
-            <p class="subtitle">
-              Real hostel survival: explore the corridor, scavenge the common fridge, barter with
-              <strong>AI roommates who remember thefts</strong>, and turn 3 weird ingredients into a meal that won't end your semester.
-            </p>
+            <p class="subtitle">Raid the fridge. Don't wake Arjun. Cook whatever's left.</p>
 
             <div class="mode-grid">
               <button class="mode-card" data-mode="broke">
                 <div class="mode-top">
-                  <span class="mode-emoji">💸</span>
-                  <span class="mode-tag">CORE</span>
+                  <span class="mode-num">01</span>
+                  <span class="mode-tag">3 NIGHTS</span>
                 </div>
-                <h3>End of Month Broke</h3>
-                <p>Survive <strong>3 nights</strong> on ₹100. Keep Hunger, Energy & Dignity above zero.</p>
-                <div class="mode-best" id="best-broke">Best: —</div>
+                <h3>Broke Till Friday</h3>
+                <p>₹100 budget. Keep Food, Energy and Rep alive for 3 nights.</p>
+                <div class="mode-best" id="best-broke">BEST —</div>
               </button>
 
               <button class="mode-card featured" data-mode="daily">
                 <div class="mode-top">
-                  <span class="mode-emoji">📅</span>
-                  <span class="mode-tag hot">DAILY AI</span>
+                  <span class="mode-num">02</span>
+                  <span class="mode-tag hot">TODAY</span>
                 </div>
                 <h3>Daily Fridge</h3>
-                <p>Same AI-generated pantry & twist for everyone today. Keep your streak alive!</p>
-                <div class="mode-best" id="best-daily">Streak: 0 🔥</div>
+                <p>Same cursed pantry for everyone today. New seed every midnight.</p>
+                <div class="mode-best" id="best-daily">STREAK 0</div>
               </button>
 
               <button class="mode-card" data-mode="rush">
                 <div class="mode-top">
-                  <span class="mode-emoji">⏱️</span>
-                  <span class="mode-tag">BLITZ</span>
+                  <span class="mode-num">03</span>
+                  <span class="mode-tag">2:30</span>
                 </div>
-                <h3>Midnight Cravings</h3>
-                <p><strong>150 seconds</strong> before the warden kills corridor power. Cook max-rated dishes!</p>
-                <div class="mode-best" id="best-rush">Best: —</div>
+                <h3>Power Cut Blitz</h3>
+                <p>150 seconds before lights out. Cook the highest-scoring plates.</p>
+                <div class="mode-best" id="best-rush">BEST —</div>
               </button>
             </div>
 
             <div class="title-footer">
-              <button id="btn-title-cookbook" class="ghost-btn">📖 Recipe Book (<span id="title-cook-count">0</span>)</button>
-              <span class="provider-note" id="server-status">Connecting to AI Kitchen…</span>
+              <button id="btn-title-cookbook" class="ghost-btn">Recipe Book (<span id="title-cook-count">0</span>)</button>
+              <span class="provider-note" id="server-status">kitchen ready</span>
             </div>
           </div>
         </section>
 
-        <!-- INTERACTION MODAL (Fridge / Kirana / Mess / Stove / NPC / Bed) -->
+        <!-- INTERACTION MODAL -->
         <section id="modal-overlay" class="overlay hidden" role="dialog" aria-modal="true">
           <div id="modal-card" class="modal-card">
-            <button id="modal-close" class="modal-close" aria-label="Close">✕</button>
+            <button id="modal-close" class="modal-close" aria-label="Close">X</button>
             <div id="modal-body"></div>
           </div>
         </section>
@@ -145,14 +141,14 @@
         <!-- END-OF-RUN OVERLAY -->
         <section id="gameover-overlay" class="overlay hidden">
           <div class="modal-card gameover-card">
-            <div id="go-badge" class="go-badge">RUN COMPLETE</div>
+            <div id="go-badge" class="go-badge">SHIFT OVER</div>
             <h2 id="go-title">Wing Survivor</h2>
             <p id="go-summary" class="go-summary"></p>
 
             <div class="go-stats">
               <div><span>SCORE</span><strong id="go-score">0</strong></div>
-              <div><span>DISHES</span><strong id="go-dishes">0</strong></div>
-              <div><span>BUDGET</span><strong id="go-budget">₹0</strong></div>
+              <div><span>PLATES</span><strong id="go-dishes">0</strong></div>
+              <div><span>CASH</span><strong id="go-budget">₹0</strong></div>
               <div><span>CAUGHT</span><strong id="go-caught">0</strong></div>
             </div>
 
@@ -160,24 +156,24 @@
             <p id="go-tip" class="go-tip"></p>
 
             <div class="go-actions">
-              <button id="btn-play-again" class="primary-btn">🔥 One More Night</button>
-              <button id="btn-go-menu" class="ghost-btn">Switch Mode</button>
-              <button id="btn-go-cookbook" class="ghost-btn">📖 Recipe Book</button>
+              <button id="btn-play-again" class="primary-btn">Run It Back</button>
+              <button id="btn-go-menu" class="ghost-btn">Modes</button>
+              <button id="btn-go-cookbook" class="ghost-btn">Book</button>
             </div>
           </div>
         </section>
       </div>
     </main>
 
-    <!-- Bottom Inventory & Quick Objective Dock -->
+    <!-- Bottom Pocket Dock -->
     <footer id="dock" class="dock hidden">
       <div class="objective-box">
-        <span class="obj-label">NOW</span>
-        <span id="objective-text">Grab 3 ingredients & cook on your stove!</span>
+        <span class="obj-label">TASK</span>
+        <span id="objective-text">Grab 3 items and hit the stove.</span>
       </div>
       <div class="inventory-strip" id="inventory-strip"></div>
       <div class="dock-right">
-        <button id="btn-next-day" class="mini-action hidden">Skip to Next Night →</button>
+        <button id="btn-next-day" class="mini-action hidden">Next Night &rarr;</button>
       </div>
     </footer>
   </div>

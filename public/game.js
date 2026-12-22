@@ -356,7 +356,7 @@ window.HostelWorld = (() => {
   }
 
   function drawLabel(text, x, y, bg = "rgba(15,20,32,0.78)", fg = "#f6ebd9") {
-    ctx.font = "700 10.5px 'JetBrains Mono', monospace";
+    ctx.font = "700 10px 'IBM Plex Mono', monospace";
     const tw = ctx.measureText(text).width;
     const px = x - tw / 2 - 7;
     const py = y - 10;
@@ -446,7 +446,7 @@ window.HostelWorld = (() => {
 
     // Exclamation mark when alerted
     if (ch.alertTimer > 0) {
-      ctx.font = "800 22px 'Fraunces', serif";
+      ctx.font = "800 22px 'Silkscreen', monospace";
       ctx.fillStyle = "#fb7185";
       ctx.textAlign = "center";
       ctx.fillText("!", ch.x, ch.y - 49);
@@ -454,7 +454,7 @@ window.HostelWorld = (() => {
 
     // Speech bubble
     if (ch.bubbleTimer > 0 && ch.bubble) {
-      ctx.font = "600 11px 'Plus Jakarta Sans', sans-serif";
+      ctx.font = "700 11px 'Space Grotesk', sans-serif";
       const tw = ctx.measureText(ch.bubble).width;
       const bw = Math.min(230, tw + 18);
       const bx = Math.max(36, Math.min(W - bw - 36, ch.x - bw / 2));
@@ -681,7 +681,7 @@ window.HostelWorld = (() => {
     // Floating popups
     for (const f of floaters) {
       ctx.globalAlpha = Math.max(0, f.life / f.max);
-      ctx.font = "800 14px 'Plus Jakarta Sans', sans-serif";
+      ctx.font = "700 13.5px 'IBM Plex Mono', monospace";
       ctx.textAlign = "center";
       ctx.fillStyle = "rgba(0,0,0,0.65)";
       ctx.fillText(f.text, f.x + 1, f.y + 1);

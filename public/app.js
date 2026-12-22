@@ -80,9 +80,8 @@
   function setAiBadge(provider) {
     const el = $("ai-badge");
     if (!provider) return;
-    if (provider.startsWith("groq")) el.textContent = `⚡ AI: Groq live`;
-    else if (provider.startsWith("gemini")) el.textContent = `✨ AI: Gemini live`;
-    else el.textContent = `🤖 AI: Local Chef`;
+    if (provider.startsWith("groq") || provider.startsWith("gemini")) el.textContent = "KITCHEN LIVE";
+    else el.textContent = "WING B";
   }
 
   function pickRandom(arr, n, exclude = []) {
@@ -134,9 +133,9 @@
   }
 
   function updateTitleMeta() {
-    $("best-broke").textContent = save.best.broke ? `Best: ${save.best.broke} pts` : "Best: —";
-    $("best-rush").textContent = save.best.rush ? `Best: ${save.best.rush} pts` : "Best: —";
-    $("best-daily").textContent = `Streak: ${save.streak || 0} 🔥`;
+    $("best-broke").textContent = save.best.broke ? `BEST ${save.best.broke}` : "BEST —";
+    $("best-rush").textContent = save.best.rush ? `BEST ${save.best.rush}` : "BEST —";
+    $("best-daily").textContent = `STREAK ${save.streak || 0}`;
     $("title-cook-count").textContent = save.recipes.length;
     $("cook-count").textContent = save.recipes.length;
   }
@@ -144,7 +143,7 @@
   function updateHUD() {
     if (!state) return;
     $("hud-mode").textContent = state.mode === "daily" ? "DAILY" : state.mode === "rush" ? "BLITZ" : "BROKE";
-    $("hud-day").textContent = state.mode === "rush" ? "POWER CUT" : `DAY ${state.day}/${state.maxDays}`;
+    $("hud-day").textContent = state.mode === "rush" ? "BLITZ" : `N${state.day}/${state.maxDays}`;
     $("hud-clock").textContent = formatClock(state.secLeft, state.mode, state.day);
 
     const setBar = (id, numId, v) => {
@@ -552,7 +551,7 @@
       openModal(`
         <div class="modal-header">
           <div class="modal-icon">🍳</div>
-          <div><h2>Induction Stove</h2><div class="modal-sub">Combine any 3 items — AI Chef judges synergy & invents the dish!</div></div>
+          <div><h2>Induction Stove</h2><div class="modal-sub">Throw any 3 items in the pan. See what happens.</div></div>
         </div>
         <div class="cook-slots">${slotsHtml}</div>
         <div class="item-grid">${invBtns}</div>
@@ -638,7 +637,7 @@
         $("modal-body").innerHTML = `
           <div style="text-align:center;padding:34px 10px;">
             <div style="font-size:44px;margin-bottom:10px;">${quality === "burnt" ? "💨" : "🍳"}</div>
-            <h3><span class="spinner"></span>AI Chef is tasting your creation…</h3>
+            <h3><span class="spinner"></span>Tasting your plate...</h3>
             <p style="font-size:12.5px;color:#b6aa98;margin-top:6px;">Heat result: <strong>${quality.toUpperCase()}</strong> (${heatScore}/100)</p>
           </div>`;
 
@@ -706,7 +705,7 @@
         $("modal-body").innerHTML = `
           <div class="modal-header">
             <div class="modal-icon">${dish.rating >= 75 ? "🏆" : dish.rating >= 45 ? "🍽️" : "☠️"}</div>
-            <div><h2>Served!</h2><div class="modal-sub">Heat: <strong>${quality.toUpperCase()}</strong> • Judged by <code>${dish.provider}</code></div></div>
+            <div><h2>Served!</h2><div class="modal-sub">Heat: <strong>${quality.toUpperCase()}</strong> &bull; Wing B Kitchen Ticket</div></div>
           </div>
           <div class="dish-result">
             <div class="dish-top">
@@ -883,7 +882,7 @@
     openModal(`
       <div class="modal-header">
         <div class="modal-icon">📖</div>
-        <div><h2>Hostel Recipe Book</h2><div class="modal-sub">${save.recipes.length} AI-invented dish(es) saved locally</div></div>
+        <div><h2>Hostel Recipe Book</h2><div class="modal-sub">${save.recipes.length} plate(s) logged in this browser</div></div>
       </div>
       <div class="recipe-list">${rows}</div>
     `);
@@ -928,7 +927,7 @@
     $("go-dishes").textContent = state.cookedDishes.length;
     $("go-budget").textContent = `₹${Math.round(state.budget)}`;
     $("go-caught").textContent = state.caught;
-    $("go-tip").textContent = "Generating AI survival report card…";
+    $("go-tip").textContent = "Printing night receipt...";
 
     const bestDish = state.cookedDishes.length
       ? state.cookedDishes.reduce((a, b) => (b.rating > a.rating ? b : a))
@@ -1019,7 +1018,7 @@
     $("btn-go-cookbook").addEventListener("click", openCookbook);
     $("btn-mute").addEventListener("click", () => {
       const muted = window.SoundFX.toggleMute();
-      $("btn-mute").textContent = muted ? "🔇" : "🔊";
+      $("btn-mute").textContent = muted ? "MUTE" : "SFX";
     });
     $("btn-restart-mini").addEventListener("click", backToMenu);
     $("btn-go-menu").addEventListener("click", backToMenu);
@@ -1032,18 +1031,14 @@
       if (e.code === "KeyR" && !modalOpen) openCookbook();
     });
 
-    // Check API health status
+    // Check API health status quietly
     try {
       const res = await fetch("/api/health");
       if (res.ok) {
-        const h = await res.json();
-        const active = [h.providers.groq ? "Groq" : null, h.providers.gemini ? "Gemini" : null].filter(Boolean);
-        $("server-status").textContent = active.length
-          ? `🟢 Live AI: ${active.join(" + ")}`
-          : "🟡 Local AI Chef ready (add keys for live LLM)";
+        $("server-status").textContent = "kitchen open";
       }
     } catch {
-      $("server-status").textContent = "🟡 Local AI Chef mode";
+      $("server-status").textContent = "offline mode";
     }
   });
 })();
