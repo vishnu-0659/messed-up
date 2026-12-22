@@ -60,8 +60,59 @@
       </div>
     </header>
 
-    <!-- Main Game Stage -->
+    <!-- Main Game Stage (3-col arcade cockpit on desktop >=1120px) -->
     <main class="stage-wrap">
+      <!-- Left Arcade Rail (Desktop) -->
+      <aside id="rail-left" class="side-rail hidden" aria-label="Survival stats">
+        <div class="rail-brand">
+          <img src="/favicon.svg" alt="" class="brand-logo" width="24" height="24" />
+          <div class="brand-mini">MESSED <span>UP</span></div>
+        </div>
+
+        <div class="rail-row">
+          <span class="mode-chip" id="rail-mode">BROKE</span>
+          <span class="time-chip" id="rail-clock">N1/3 &bull; 11:00 PM</span>
+        </div>
+
+        <div class="rail-block">
+          <div class="rail-title">VITALS</div>
+          <div class="rail-meter">
+            <div class="rail-meter-top"><span>FOOD</span><strong id="rail-val-hunger">65</strong></div>
+            <div class="rail-bar"><div id="rail-bar-hunger" class="fill hunger"></div></div>
+          </div>
+          <div class="rail-meter">
+            <div class="rail-meter-top"><span>ENERGY</span><strong id="rail-val-energy">72</strong></div>
+            <div class="rail-bar"><div id="rail-bar-energy" class="fill energy"></div></div>
+          </div>
+          <div class="rail-meter">
+            <div class="rail-meter-top"><span>REP</span><strong id="rail-val-dignity">75</strong></div>
+            <div class="rail-bar"><div id="rail-bar-dignity" class="fill dignity"></div></div>
+          </div>
+        </div>
+
+        <div class="rail-money-grid">
+          <div class="rail-kpi cash"><span>CASH</span><strong>₹<b id="rail-budget">100</b></strong></div>
+          <div class="rail-kpi pts"><span>SCORE</span><strong id="rail-score">0</strong></div>
+        </div>
+
+        <div class="rail-sticky">
+          <div class="rail-sticky-lbl">TASK</div>
+          <p id="rail-objective">Grab 3 items and hit the stove.</p>
+        </div>
+
+        <div class="rail-block">
+          <div class="rail-title">ROOMMATES</div>
+          <button class="npc-mini-btn" id="rail-npc-arjun" title="Inspect Arjun">
+            <div class="npc-mini-top"><span>Arjun</span><strong id="rail-trust-arjun">55%</strong></div>
+            <div class="rail-bar slim"><div id="rail-bar-arjun" class="fill energy"></div></div>
+          </button>
+          <button class="npc-mini-btn" id="rail-npc-kabir" title="Inspect Kabir">
+            <div class="npc-mini-top"><span>Kabir</span><strong id="rail-trust-kabir">55%</strong></div>
+            <div class="rail-bar slim"><div id="rail-bar-kabir" class="fill dignity"></div></div>
+          </button>
+        </div>
+      </aside>
+
       <div class="canvas-shell">
         <canvas id="game-canvas" width="960" height="540" aria-label="Hostel floor map"></canvas>
 
@@ -163,6 +214,43 @@
           </div>
         </section>
       </div>
+
+      <!-- Right Arcade Rail (Desktop) -->
+      <aside id="rail-right" class="side-rail hidden" aria-label="Pockets and cooked plates">
+        <div class="rail-actions">
+          <button id="rail-btn-book" class="icon-btn" title="Recipe Book (R)">BOOK <span id="rail-cook-count">0</span></button>
+          <button id="rail-btn-mute" class="icon-btn" title="Toggle Audio">SFX</button>
+          <button id="rail-btn-exit" class="icon-btn" title="Title">EXIT</button>
+        </div>
+
+        <div class="rail-block">
+          <div class="rail-title-row">
+            <span class="rail-title">POCKETS</span>
+            <span class="ready-pill" id="rail-inv-count">0/3</span>
+          </div>
+          <div id="rail-inventory" class="rail-inv-list">
+            <div class="inv-empty">empty pockets</div>
+          </div>
+        </div>
+
+        <div class="rail-block rail-plates-block">
+          <div class="rail-title-row">
+            <span class="rail-title">PLATES COOKED</span>
+            <span class="rail-sub-cnt" id="rail-plates-cnt">0</span>
+          </div>
+          <div id="rail-plates" class="rail-plates-list">
+            <div class="inv-empty">none yet — hit the stove</div>
+          </div>
+        </div>
+
+        <button id="rail-next-day" class="mini-action hidden" style="width:100%;">Next Night &rarr;</button>
+
+        <div class="rail-keys">
+          <span><kbd>WASD</kbd> move</span>
+          <span><kbd>E</kbd> use</span>
+          <span><kbd>R</kbd> book</span>
+        </div>
+      </aside>
     </main>
 
     <!-- Bottom Pocket Dock -->

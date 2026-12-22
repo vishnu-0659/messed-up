@@ -185,7 +185,76 @@
 
     window.HostelWorld.setNpcTrust("arjun", state.npcs.arjun.trust);
     window.HostelWorld.setNpcTrust("kabir", state.npcs.kabir.trust);
+    syncRails();
     syncInteractPrompt();
+  }
+
+  function syncRails() {
+    if (!state) return;
+    $("rail-mode").textContent = state.mode === "daily" ? "DAILY" : state.mode === "rush" ? "BLITZ" : "BROKE";
+    const dayTag = state.mode === "rush" ? "BLITZ" : `N${state.day}/${state.maxDays}`;
+    $("rail-clock").textContent = `${dayTag} · ${formatClock(state.secLeft, state.mode, state.day)}`;
+
+    const setRailBar = (barId, valId, v) => {
+      const clamped = Math.max(0, Math.min(100, Math.round(v)));
+      const bar = $(barId);
+      bar.style.width = `${clamped}%`;
+      bar.classList.toggle("low", clamped < 25);
+      $(valId).textContent = clamped;
+    };
+    setRailBar("rail-bar-hunger", "rail-val-hunger", state.hunger);
+    setRailBar("rail-bar-energy", "rail-val-energy", state.energy);
+    setRailBar("rail-bar-dignity", "rail-val-dignity", state.dignity);
+    $("rail-budget").textContent = Math.max(0, Math.round(state.budget));
+    $("rail-score").textContent = Math.round(state.score);
+    $("rail-objective").textContent = $("objective-text").textContent;
+    $("rail-cook-count").textContent = save.recipes.length;
+
+    // Roommate trust mini-bars
+    $("rail-trust-arjun").textContent = `${state.npcs.arjun.trust}%`;
+    $("rail-bar-arjun").style.width = `${state.npcs.arjun.trust}%`;
+    $("rail-trust-kabir").textContent = `${state.npcs.kabir.trust}%`;
+    $("rail-bar-kabir").style.width = `${state.npcs.kabir.trust}%`;
+
+    // Pockets list (click any item when you have 3 to jump straight to stove!)
+    const invCount = $("rail-inv-count");
+    invCount.textContent = `${state.inventory.length}/3`;
+    invCount.classList.toggle("ready", state.inventory.length >= 3);
+    const invBox = $("rail-inventory");
+    if (!state.inventory.length) {
+      invBox.innerHTML = `<div class="inv-empty">empty pockets</div>`;
+    } else {
+      invBox.innerHTML = state.inventory.map((it) => {
+        const meta = ING[it.id] || { emoji: "?", name: it.id };
+        return `<button class="rail-inv-item ${it.stolen ? "stolen" : ""}" data-rail-inv="1" title="${state.inventory.length >= 3 ? "Click to cook at stove" : "In your pocket"}"><span>${meta.emoji} ${meta.name}</span>${it.stolen ? `<span class="item-badge steal">HOT</span>` : ""}</button>`;
+      }).join("");
+      invBox.querySelectorAll("[data-rail-inv]").forEach((b) => {
+        b.addEventListener("click", () => {
+          if (state?.active && !modalOpen && state.inventory.length >= 3) openStove();
+        });
+      });
+    }
+
+    // Cooked plates list (click any plate to open recipe book!)
+    $("rail-plates-cnt").textContent = state.cookedDishes.length;
+    const platesBox = $("rail-plates");
+    if (!state.cookedDishes.length) {
+      platesBox.innerHTML = `<div class="inv-empty">none yet — hit the stove</div>`;
+    } else {
+      platesBox.innerHTML = [...state.cookedDishes].reverse().map((d) => `
+        <button class="rail-plate-card" data-rail-plate="1" title="${d.tasting_note || ""}">
+          <div>
+            <div class="rail-plate-name">${d.dish_name}</div>
+            <span class="rail-plate-badge">${d.badge}</span>
+          </div>
+          <span class="rail-plate-score">${d.rating}</span>
+        </button>`).join("");
+      platesBox.querySelectorAll("[data-rail-plate]").forEach((b) => {
+        b.addEventListener("click", openCookbook);
+      });
+    }
+
+    $("rail-next-day").classList.toggle("hidden", state.mode === "rush" || state.cookedDishes.length === 0 || state.day >= state.maxDays);
   }
 
   function applyStats({ hunger = 0, energy = 0, dignity = 0, budget = 0, score = 0 }) {
@@ -275,6 +344,8 @@
     $("gameover-overlay").classList.add("hidden");
     $("hud").classList.remove("hidden");
     $("dock").classList.remove("hidden");
+    $("rail-left").classList.remove("hidden");
+    $("rail-right").classList.remove("hidden");
     $("controls-hint").classList.remove("hidden");
     closeModal();
     window.HostelWorld.resetPlayer();
@@ -984,6 +1055,8 @@
     $("gameover-overlay").classList.add("hidden");
     $("hud").classList.add("hidden");
     $("dock").classList.add("hidden");
+    $("rail-left").classList.add("hidden");
+    $("rail-right").classList.add("hidden");
     $("controls-hint").classList.add("hidden");
     $("interact-btn").classList.add("hidden");
     $("title-overlay").classList.remove("hidden");
@@ -1018,8 +1091,16 @@
     $("btn-go-cookbook").addEventListener("click", openCookbook);
     $("btn-mute").addEventListener("click", () => {
       const muted = window.SoundFX.toggleMute();
-      $("btn-mute").textContent = muted ? "MUTE" : "SFX";
+      const label = muted ? "MUTE" : "SFX";
+      $("btn-mute").textContent = label;
+      $("rail-btn-mute").textContent = label;
     });
+    $("rail-btn-book").addEventListener("click", () => (state ? openCookbook() : null));
+    $("rail-btn-mute").addEventListener("click", () => $("btn-mute").click());
+    $("rail-btn-exit").addEventListener("click", backToMenu);
+    $("rail-next-day").addEventListener("click", advanceDay);
+    $("rail-npc-arjun").addEventListener("click", () => { if (state?.active && !modalOpen) openNPC("arjun"); });
+    $("rail-npc-kabir").addEventListener("click", () => { if (state?.active && !modalOpen) openNPC("kabir"); });
     $("btn-restart-mini").addEventListener("click", backToMenu);
     $("btn-go-menu").addEventListener("click", backToMenu);
     $("btn-play-again").addEventListener("click", () => startGame(state?.mode || "broke"));
